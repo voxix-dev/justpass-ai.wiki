@@ -27,8 +27,11 @@
 - How the API on Cloud Run reaches the Substrate router. The router expects an in-cluster SPIFFE
   identity today (`ns/homework/sa/api`).
 - The `run_code` relay in the Context API is not built yet.
-- The web app's job statuses and create form don't match the Jobs API yet (status names, required
-  `subject`/`level`/`language`, photo upload, feedback as a new round rather than a new job).
+- The Jobs API answers in the web app's shape: `queued`/`running`/`done`/`failed` plus `accepted`,
+  mapped from the job's status (`done` covers `awaiting_review`, `accepted` and `expired`). Feedback
+  adds a round to the same job. Still missing: auth (every job belongs to one dev user), the
+  dispatcher (a fake solver writes a fixed answer at once), photo upload, and asking for
+  `subject`/`level`/`language` (fixed defaults for now).
 
 ## Risks
 

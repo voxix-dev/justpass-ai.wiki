@@ -11,13 +11,17 @@ uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload    # http://localhost:8000
 ```
 
+Or run the API in a container next to the database: `podman compose up -d --build api` (also on
+`localhost:8000`; it applies the migrations on start). Docker works the same.
+
 Tests create and drop their own database on `TEST_DATABASE_URL`. Without the env file the database
 tests are skipped.
 
 ## Web app
 
 See [apps/web/README.md](https://github.com/voxix-dev/justpass-ai/blob/main/apps/web/README.md). `pnpm dev` serves on `localhost:5173` and proxies
-`/api/**` to the API on `localhost:8000`.
+`/api/**` to the API on `localhost:8000`. `pnpm e2e` runs the Playwright tests against that API (CI runs them
+against the compose `api` service).
 
 ## Auth
 

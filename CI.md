@@ -13,6 +13,7 @@ run the rest with the commands in [AGENTS.md](https://github.com/voxix-dev/justp
 | Coverage of changed lines | diff-cover, 70% | Untested additions |
 | API contract | `api.export_openapi` must leave `contracts/` unchanged | Forgotten contract updates |
 | Web | oxlint, tsc, vite build, generated client matches contract | Frontend breakage, client drift |
+| End to end | Playwright (Chromium) against the compose `api` service and Postgres | Web and API out of step |
 | Secrets | gitleaks | Keys in code or history |
 
 Changes reach `main` through PRs with green checks. One PR is one small feature or fix, based on
