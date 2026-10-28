@@ -15,8 +15,9 @@ run the rest with the commands in [AGENTS.md](https://github.com/voxix-dev/justp
 | Web | oxlint, tsc, vite build, generated client matches contract | Frontend breakage, client drift |
 | Secrets | gitleaks | Keys in code or history |
 
-Changes reach `main` through PRs with green checks. Keep PRs small and focused; stack them when a
-change is big.
+Changes reach `main` through PRs with green checks. One PR is one small feature or fix, based on
+`main`; no stacked PRs. A PR that depends on another waits until that one is merged. Rules:
+[AGENTS.md](https://github.com/voxix-dev/justpass-ai/blob/main/AGENTS.md#pull-requests).
 
 ## Evals
 
