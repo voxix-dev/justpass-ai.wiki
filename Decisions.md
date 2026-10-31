@@ -33,6 +33,15 @@
   dispatcher (a fake solver writes a fixed answer at once), photo upload, and asking for
   `subject`/`level`/`language` (fixed defaults for now).
 
+- Currency in answers: `$5 and $10` is parsed as math, because answers use `$...$`. The writer has to
+  escape it as `\$`, or answers move to `\(...\)`. Decide with the real writer prompt.
+- Retried submissions: if a response is lost after the commit, sending again makes a second job or
+  round. It needs an idempotency key before paid solvers run.
+- `result` has no length or depth limit. Add one with the real solver: a large answer can freeze the tab.
+- `GET /jobs` stops at 100 jobs with no pagination; the web app says so.
+- `/docs` and `/openapi.json` are public and the API sets no security headers. Settle this with the
+  deploy config.
+
 ## Risks
 
 | Risk | Mitigation |

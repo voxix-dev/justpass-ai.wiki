@@ -36,6 +36,19 @@ to check calls without importing the agent; a test keeps the two equal.
 Worst case for a successful injection: a bad answer that the reviewer and the student both see. It
 can't leak this student's data or anyone else's.
 
+## Answers are untrusted
+
+An answer is model output that has read homework photos and web pages, and a URL counts as a way
+out: an image that loads by itself could carry a student's data to any server. So the web app:
+
+- Never loads images from an answer. Their alt text is shown instead, and a CSP (`img-src 'self'
+  data:`) backs this up. Keep this: the writer holds `get_profile` and writes the final answer.
+- Shows the destination host beside every link, and opens links in a new tab without a referrer.
+- Keeps KaTeX `trust` off and limits size and macro expansion, so a formula can't take over the page.
+- Shows an answer that can't be rendered as raw text, with the review actions still there.
+
+Feedback is shown as plain text, never pasted into the answer's Markdown.
+
 ## Tokens and secrets
 
 - Context API tokens are HMAC-signed (`CONTEXT_TOKEN_SECRET`), one per role per round, and stay in

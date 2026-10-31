@@ -14,6 +14,10 @@ uv run --env-file .env uvicorn api.main:app --reload    # http://localhost:8000
 Or run the API in a container next to the database: `podman compose up -d --build api` (also on
 `localhost:8000`; it applies the migrations on start). Docker works the same.
 
+Ports taken? `API_PORT` moves the API for compose and `pnpm dev`. `DB_PORT` moves Postgres; change the
+port in `.env` too. `/health` says the process is up; `/ready` also checks the database, and is what
+the compose healthcheck uses.
+
 Tests create and drop their own database on `TEST_DATABASE_URL`. Without the env file the database
 tests are skipped.
 

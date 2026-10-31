@@ -20,6 +20,9 @@ received ──dispatch──▶ processing ──result saved──▶ awaiting
 | `expired` | gone | Result kept, snapshot deleted. Late feedback starts a fresh actor |
 | `failed` | gone | Final, after one retry. The student is notified |
 
+Accept and feedback carry the round the student saw, and the API answers 409 if a newer one exists,
+so a stale tab can't accept an answer it never showed.
+
 Transitions are defined once in `shared.models.TRANSITIONS`; the API refuses anything else. Load the
 job with `SELECT ... FOR UPDATE` before changing its status, so two requests (for example feedback
 and the expiry sweeper) can't both win.
