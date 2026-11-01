@@ -42,7 +42,8 @@ dispatcher then works in the background:
 5. Save the result. An answer moves the job to `awaiting_review`. No answer in round 1 moves it to
    `failed`. No answer to feedback drops that round and moves the job back to `awaiting_review` on
    the last answer: `failed` is final, and a failed revision must not cost the student the answer
-   they have. They can accept it or ask again; the feedback text is lost.
+   they have. The web app sees the job come back on the old round, says so, and keeps the feedback
+   text so they can ask again.
 
 Step 4 comes before step 5 on purpose. The student can only reply once the result is saved, so a
 reply can't reach an actor that is still being suspended. A clean-up is tried three times, and one
@@ -52,8 +53,9 @@ in the background.
 Each round runs as a task inside the API process. If the process dies, the job stays in `processing`,
 and the next start-up runs every unfinished round again; the actor is reused. A run that finds its
 round already finished or replaced changes nothing. Several API replicas would repeat each other's
-rounds at start-up, so the API on kind uses the `Recreate` strategy. If Postgres is down when a
-round ends, the job waits until the next restart.
+rounds at start-up, so the API on kind uses the `Recreate` strategy. If Postgres is down at
+start-up, recovery keeps retrying in the background. If it is down when a round ends, the job waits
+until the next restart.
 
 ## Rounds
 
