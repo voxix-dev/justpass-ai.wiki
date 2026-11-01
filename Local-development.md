@@ -8,11 +8,13 @@ cp .env.example .env
 docker compose up -d --wait db
 uv run --env-file .env alembic upgrade head
 uv run --env-file .env pytest
-uv run --env-file .env uvicorn api.main:app --reload    # http://localhost:8000
+uv run --env-file .env uvicorn agent.server:app --port 8001 &   # the fake agent, AGENT_URL in .env
+uv run --env-file .env uvicorn api.main:app --reload            # http://localhost:8000
 ```
 
-Or run the API in a container next to the database: `podman compose up -d --build api` (also on
-`localhost:8000`; it applies the migrations on start). Docker works the same.
+Or run the API and one agent in containers next to the database: `podman compose up -d --build api`
+(also on `localhost:8000`; it applies the migrations on start). Docker works the same.
+`AGENT_SOLVE_SECONDS` sets how long the fake agent waits, 10 by default.
 
 Ports taken? `API_PORT` moves the API for compose and `pnpm dev`. `DB_PORT` moves Postgres; change the
 port in `.env` too. `/health` says the process is up; `/ready` also checks the database, and is what
@@ -25,7 +27,8 @@ tests are skipped.
 
 See [apps/web/README.md](https://github.com/voxix-dev/justpass-ai/blob/main/apps/web/README.md). `pnpm dev` serves on `localhost:5173` and proxies
 `/api/**` to the API on `localhost:8000`. `pnpm e2e` runs the Playwright tests against that API (CI runs them
-against the compose `api` service).
+against the compose `api` service). They need `AGENT_SOLVE_SECONDS=0`, and they are timing sensitive: don't
+build images at the same time.
 
 ## Auth
 
@@ -52,6 +55,14 @@ source deploy/kind/env.sh
   which is not committed.
 - Build the cluster with Substrate's quickstart (`hack/create-kind-cluster.sh` in the Substrate
   repo). Images go to the local registry at `localhost:5001`.
+- `deploy/kind/deploy.sh` builds both images and runs the API, Postgres and the agent's worker pool
+  on the cluster. Run it again after a change: each agent image gets a new template, because
+  templates are immutable. Set `CONTAINER_TOOL=podman` in `env.local.sh` with rootless podman.
+  `kubectl ate` must be on `PATH` (`~/go/bin`).
+- `deploy/kind/e2e.sh` sends jobs through the API on the cluster and checks each job's actor: 10 s
+  to the answer, suspended, feedback wakes it, accepted deletes it.
+- The `homework` namespace needs the label `ate.dev/api-access: "true"`, or ate-api's NetworkPolicy
+  drops the API's connections. `deploy/kind/api.yaml` sets it.
 - The router only accepts mTLS. `deploy/kind/router-client.yaml` runs a debug pod with the API's
   identity (`spiffe://cluster.local/ns/homework/sa/api`); its header shows the curl to call an actor.
 - Actor commands: `kubectl ate create actor ...`, `kubectl ate suspend actor ... --mode=sync`; the
@@ -59,3 +70,6 @@ source deploy/kind/env.sh
 - On Linux, if Envoy crashes on inotify, raise `fs.inotify.max_user_instances=1024` and
   `fs.inotify.max_user_watches=524288`.
 - After a host reboot, start the registry, the kind node and the buildx builder containers again.
+  Pods get new IPs but workers keep the ones they registered, so every request to an actor fails
+  with a 503 and `UF,URX` in the router's Envoy log. Recreate the workers:
+  `kubectl -n justpass-agents delete pod -l ate.dev/worker-pool=agent`.

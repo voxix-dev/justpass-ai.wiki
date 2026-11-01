@@ -17,21 +17,36 @@
 | Models | Opus 5.5 orchestrator, GPT Sol workers, open models for easy steps, all through OpenRouter | decided |
 | Harness | Hand-written loop with a plain OpenRouter client, no agent framework | decided |
 | Agent memory | Markdown memory docs as Postgres rows, plus agentic search through Context API tools | decided |
-| Agent permissions | Fixed tools per role; research gets no user data; orchestrator never sees research summaries | decided |
+| Agents | One agent for everything first, a fake for now. Roles come back step by step once it works | decided |
+| Agent permissions | Fixed tools per role; research gets no user data; orchestrator never sees research summaries | target design, not enforced until roles return ([Security](Security#prompt-injection)) |
+| Dispatch | Background task in the API; `POST /run` is answered when the round is done. Unfinished rounds restart at start-up | decided for the fake agent; a real run outlives this, see open questions |
+| Reaching Substrate | gRPC to ate-api with a small vendored `ate.proto`; ate-api has no REST API | decided |
 | Vector search | pgvector in the same Postgres, added with test prep | later |
 | Search API | Tavily or Exa, whichever free tier is better | open |
 | Later | Email and push, PDF input, integrations, test prep, subscription, parent accounts, full GDPR/COPPA | later |
 
 ## Open questions
 
-- How the API on Cloud Run reaches the Substrate router. The router expects an in-cluster SPIFFE
-  identity today (`ns/homework/sa/api`).
+- How the API on Cloud Run reaches Substrate. The router expects an in-cluster SPIFFE identity
+  today (`ns/homework/sa/api`), and ate-api an in-cluster service account token, so the API runs on
+  the cluster for now. Cloud Run would also stop a background task once the response is sent, unless
+  CPU is always allocated.
+- A real agent run can take many minutes, longer than a held-open `POST /run` should last
+  (`SOLVE_TIMEOUT` is 120 s). It should report its result to the API instead, with the Context API.
+- `POST /run` is not idempotent. A retry or a restart can run a round twice in the actor. That is
+  harmless for the fake agent, but costs double with a real one, and a suspend can freeze the
+  orphaned run in the actor's memory. Make `/run` join a run already in progress before it pays for
+  models.
+- Nothing limits how many actors run at once; a job waits up to 60 s for a free worker, then fails.
+  Add a limit with the spend limits.
+- Actors are not swept. A clean-up that fails three times leaves a running actor holding a worker
+  until someone deletes it, and actors of `expired` jobs are never deleted, because there is no
+  expiry sweeper yet. A sweep needs `ListActors` compared with job status.
 - The `run_code` relay in the Context API is not built yet.
 - The Jobs API answers in the web app's shape: `queued`/`running`/`done`/`failed` plus `accepted`,
   mapped from the job's status (`done` covers `awaiting_review`, `accepted` and `expired`). Feedback
-  adds a round to the same job. Still missing: auth (every job belongs to one dev user), the
-  dispatcher (a fake solver writes a fixed answer at once), photo upload, and asking for
-  `subject`/`level`/`language` (fixed defaults for now).
+  adds a round to the same job. Still missing: auth (every job belongs to one dev user), photo
+  upload, and asking for `subject`/`level`/`language` (fixed defaults for now).
 
 - Currency in answers: `$5 and $10` is parsed as math, because answers use `$...$`. The writer has to
   escape it as `\$`, or answers move to `\(...\)`. Decide with the real writer prompt.

@@ -1,5 +1,16 @@
 # Agents
 
+**Today there is one fake agent.** It runs in a Substrate actor, one actor per job, waits 10 seconds
+and returns a fixed answer. It has no tools, no model and no network. This proves the path from the
+API through Substrate and back before anything real depends on it.
+
+The plan is to go from here in steps: make the one agent real and let it do everything, and only
+when that works, split it into roles. Roles were removed from the code for now (`roles.py`,
+playbooks, tiers, `artifacts.role`), because building on them from the start would make development
+harder. Everything below this line is the target design, not the current code.
+
+---
+
 An orchestrator plans and delegates; workers do the work. The orchestrator uses a strong model so
 the plan comes out right, but it only writes briefs and reads short results. Full content never
 passes through its context: workers write to the artifact store and return an id.

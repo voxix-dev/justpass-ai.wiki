@@ -3,7 +3,7 @@
 ```
 web (SPA) ──/api/** + Firebase ID token──▶ API (FastAPI) ──▶ Postgres, object storage
                                             │      ▲
-                              start/resume  │      │ Context API (per-job, per-role token)
+                              start/resume  │      │ Context API (per-job token, not built yet)
                                             ▼      │
                                   agent actor (Substrate, gVisor) ──egress gateway──▶ OpenRouter, search API
                                             │
@@ -19,17 +19,19 @@ that file is the only interface between frontend and backend.
 
 **API** (`apps/api`). One FastAPI app with three parts:
 - *Jobs API*: submit, list, poll (`updated_since`), get, accept, feedback. Students see only their
-  own jobs.
-- *Dispatcher*: starts or resumes the job's agent actor and mints its Context API tokens.
-- *Context API*: the tools agents call (`read_artifact`, `write_artifact`, `get_profile`,
-  `search_history`, `update_memory`, `run_code`, ...). Each call is checked against the role table.
+  own jobs. It answers at once; the agent works in the background and the web app polls.
+- *Dispatcher*: runs each round on the job's agent actor, saves the answer, and suspends or deletes
+  the actor (see [Job lifecycle](Job-lifecycle#how-a-round-runs)).
+- *Context API* (not built yet): the tools agents call (`read_artifact`, `write_artifact`,
+  `get_profile`, `search_history`, `update_memory`, `run_code`, ...).
 
 It also enforces the spend limits. Postgres is the source of truth; a Substrate snapshot only makes
 resuming faster.
 
 **Agent actor** (`apps/agent`). One Substrate actor (gVisor sandbox) per job. It serves `/readyz`
-and `POST /run`. The orchestrator and its workers are LLM calls running inside this one actor, not
-separate pods. The actor hibernates as soon as the result is saved.
+and `POST /run`, whose body and reply are `AgentRun` and `AgentAnswer` in `packages/shared`. For now
+the agent is a fake: it waits 10 seconds (`AGENT_SOLVE_SECONDS`) and returns a fixed answer, and a
+task with the whole word "fail" gets no answer. See [Agents](Agents).
 
 **Sandbox actor**. Runs model-written code for the solver role. A separate actor with no
 EgressPolicy (so no network) and no tokens or user data. An actor can't call another actor
@@ -40,6 +42,7 @@ directly, so `run_code` goes agent → Context API → sandbox actor.
 | From → to | Transport | Auth |
 |-----------|-----------|------|
 | Web → API | HTTPS, same origin under `/api/**` (no CORS) | Firebase ID token in `Authorization: Bearer`, no cookies |
+| API → ate-api (create, suspend, delete actors) | gRPC, TLS | Service account token with audience `api.ate-system.svc`; an access policy makes it editor of the `justpass-agents` atespace |
 | API → agent actor | Substrate atenet router | mTLS, the API's SPIFFE ID must be on the router allowlist |
 | Agent → Context API | HTTPS | HMAC-signed token for one role in one round of one job |
 | Agent → OpenRouter / search | Substrate egress gateway | Gateway injects the API keys; the actor never holds them |
@@ -56,7 +59,9 @@ prefix, because Firebase Hosting forwards it.
   stripped. Every PR can get a preview URL.
 - **API**: Cloud Run (serverless). Not on the Substrate cluster: Substrate changes the control plane,
   and a cluster for the API alone is overkill.
-- **Agents**: Substrate on GKE, one zonal cluster, node pool scaled to zero when idle.
+- **Agents**: Substrate on GKE, one zonal cluster, node pool scaled to zero when idle. Without
+  Substrate (compose, CI, a laptop), `AGENT_URL` sends every job to one plain agent server instead,
+  which has nothing to suspend or delete.
 - **Data**: Cloud SQL Postgres (databases `app` and `substrate` on one instance), Cloud Storage
   buckets `app-data` and `snapshots`.
 - **Region**: EU.

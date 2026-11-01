@@ -6,10 +6,17 @@ at the agent.
 ## Prompt injection
 
 An injection becomes dangerous when one agent has all three of: private data, untrusted content,
-and a way to send data out (web fetch counts, since a URL can carry data). No role has all three.
-`tests/test_roles.py` enforces that no role has both private-data tools and outbound tools.
+and a way to send data out (web fetch counts, since a URL can carry data). The target design gives
+no role all three.
+
+> **Not enforced today.** Roles are gone from the code, and with them `tests/test_roles.py`, so
+> nothing checks this rule. That is safe only because the agent is a fake with no tools, no model
+> and no EgressPolicy, so no network. **Before the one real agent gets tools,** decide how it keeps
+> this rule: an agent holding private data and reading web pages has all three.
 
 ## What each role can touch
+
+The target design, for when roles return.
 
 | Role | Private data | Untrusted content | Way out | Tools |
 |------|--------------|-------------------|---------|-------|
@@ -19,9 +26,6 @@ and a way to send data out (web fetch counts, since a URL can carry data). No ro
 | review | task only | the draft | none | `read_artifact` |
 | orchestrator | profile, history | artifact ids and statuses | none | `run_agent`, `get_profile`, `get_subject_memory`, `list_history`, `search_history` |
 | curator | profile, memory | feedback text | none | `get_profile`, `get_subject_memory`, `update_memory` |
-
-The source of truth is `apps/agent/src/agent/roles.py`. The API keeps a copy in `packages/shared`
-to check calls without importing the agent; a test keeps the two equal.
 
 - **Fixed tools per role.** A tool missing from the list doesn't exist for that agent.
 - **Strict research brief.** `{topic, questions[], level, language, length}`, with length caps. No
@@ -51,8 +55,10 @@ Feedback is shown as plain text, never pasted into the answer's Markdown.
 
 ## Tokens and secrets
 
-- Context API tokens are HMAC-signed (`CONTEXT_TOKEN_SECRET`), one per role per round, and stay in
-  the harness; they never appear in a prompt. Every query is filtered by the token's job and user.
+- Context API tokens (planned) are HMAC-signed (`CONTEXT_TOKEN_SECRET`), and stay in the harness;
+  they never appear in a prompt. Every query is filtered by the token's job and user.
+- The API reaches Substrate with a short-lived service account token and a pod certificate, both
+  mounted and rotated by Kubernetes. Its access policy covers the `justpass-agents` atespace only.
 - The egress gateway adds the OpenRouter and search keys outside the sandbox.
 - CI authenticates to the cloud with workload identity federation, no JSON key files. Gitleaks runs on every PR.
 - Firebase Auth Emulator mode skips signature checks, so it only starts with a `demo-*` project ID.
