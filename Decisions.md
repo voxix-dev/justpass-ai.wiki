@@ -37,6 +37,9 @@
   harmless for the fake agent, but costs double with a real one, and a suspend can freeze the
   orphaned run in the actor's memory. Make `/run` join a run already in progress before it pays for
   models.
+- Rounds are claimed per process, not in the database. Two API replicas would repeat each other's
+  rounds at start-up, which wastes a run and can leave an actor awake. Add a database claim or lease
+  before running a second replica.
 - Nothing limits how many actors run at once; a job waits up to 60 s for a free worker, then fails.
   Add a limit with the spend limits.
 - Actors are not swept. A clean-up that fails three times leaves a running actor holding a worker
