@@ -53,7 +53,7 @@ in the background.
 Each round runs as a task inside the API process. If the process dies, the job stays in `processing`,
 and the next start-up runs every unfinished round again; the actor is reused. A run that finds its
 round already finished or replaced changes nothing. A process never runs the same round twice, but
-there is no claim across processes, so there must be one API replica (`Recreate` on kind).
+there is no claim across processes, so there must be one API instance.
 
 If Postgres can't be reached, a round keeps retrying its database steps every 5 s, and so does
 recovery at start-up, so a short outage doesn't cost a finished answer. Other errors are not retried:

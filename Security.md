@@ -57,8 +57,9 @@ Feedback is shown as plain text, never pasted into the answer's Markdown.
 
 - Context API tokens (planned) are HMAC-signed (`CONTEXT_TOKEN_SECRET`), and stay in the harness;
   they never appear in a prompt. Every query is filtered by the token's job and user.
-- The API reaches Substrate with a short-lived service account token and a pod certificate, both
-  mounted and rotated by Kubernetes. Its access policy covers the `justpass-agents` atespace only.
+- The API reaches Substrate with a short-lived token and client certificate, and its access policy
+  covers the `justpass-agents` atespace only. Locally `deploy/kind/identity.sh` writes both to a
+  git-ignored folder; they last 24 hours.
 - The egress gateway adds the OpenRouter and search keys outside the sandbox.
 - CI authenticates to the cloud with workload identity federation, no JSON key files. Gitleaks runs on every PR.
 - Firebase Auth Emulator mode skips signature checks, so it only starts with a `demo-*` project ID.

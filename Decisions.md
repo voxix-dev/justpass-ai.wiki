@@ -20,26 +20,29 @@
 | Agents | One agent for everything first, a fake for now. Roles come back step by step once it works | decided |
 | Agent permissions | Fixed tools per role; research gets no user data; orchestrator never sees research summaries | target design, not enforced until roles return ([Security](Security#prompt-injection)) |
 | Dispatch | Background task in the API; `POST /run` is answered when the round is done. Unfinished rounds restart at start-up | decided for the fake agent; a real run outlives this, see open questions |
-| Reaching Substrate | gRPC to ate-api with a small vendored `ate.proto`; ate-api has no REST API | decided |
+| Reaching Substrate | gRPC to ate-api with a small vendored `ate.proto`; ate-api has no REST API. The API stays outside the cluster, locally too | decided |
 | Vector search | pgvector in the same Postgres, added with test prep | later |
 | Search API | Tavily or Exa, whichever free tier is better | open |
 | Later | Email and push, PDF input, integrations, test prep, subscription, parent accounts, full GDPR/COPPA | later |
 
 ## Open questions
 
-- How the API on Cloud Run reaches Substrate. The router expects an in-cluster SPIFFE identity
-  today (`ns/homework/sa/api`), and ate-api an in-cluster service account token, so the API runs on
-  the cluster for now. Cloud Run would also stop a background task once the response is sent, unless
-  CPU is always allocated.
+- How the API on Cloud Run reaches Substrate. Nothing has to run on the cluster for it, but none of
+  this is built: add a Google JWT provider to ate-api and grant the service account's numeric `sub`;
+  give the router a client certificate from a custom CA, because the router has no JWT support and
+  always requires mTLS; expose both through internal L4 load balancers. The token and certificate
+  must rotate. Cloud Run would also stop a background task once the response is sent, unless CPU is
+  always allocated.
 - A real agent run can take many minutes, longer than a held-open `POST /run` should last
   (`SOLVE_TIMEOUT` is 120 s). It should report its result to the API instead, with the Context API.
 - `POST /run` is not idempotent. A retry or a restart can run a round twice in the actor. That is
   harmless for the fake agent, but costs double with a real one, and a suspend can freeze the
   orphaned run in the actor's memory. Make `/run` join a run already in progress before it pays for
   models.
-- Rounds are claimed per process, not in the database. Two API replicas would repeat each other's
-  rounds at start-up, which wastes a run and can leave an actor awake. Add a database claim or lease
-  before running a second replica.
+- Rounds are claimed per process, not in the database. Two API instances would repeat each other's
+  rounds at start-up, which wastes a run and can leave an actor awake. Cloud Run scales instances by
+  itself, so this needs a database claim or lease, or a limit of one instance, before the first
+  deploy.
 - Nothing limits how many actors run at once; a job waits up to 60 s for a free worker, then fails.
   Add a limit with the spend limits.
 - Actors are not swept. A clean-up that fails three times leaves a running actor holding a worker

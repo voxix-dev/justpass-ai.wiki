@@ -55,14 +55,21 @@ source deploy/kind/env.sh
   which is not committed.
 - Build the cluster with Substrate's quickstart (`hack/create-kind-cluster.sh` in the Substrate
   repo). Images go to the local registry at `localhost:5001`.
-- `deploy/kind/deploy.sh` builds both images and runs the API, Postgres and the agent's worker pool
-  on the cluster. Run it again after a change: each agent image gets a new template, because
-  templates are immutable. Set `CONTAINER_TOOL=podman` in `env.local.sh` with rootless podman.
-  `kubectl ate` must be on `PATH` (`~/go/bin`).
-- `deploy/kind/e2e.sh` sends jobs through the API on the cluster and checks each job's actor: 10 s
-  to the answer, suspended, feedback wakes it, accepted deletes it.
-- The `homework` namespace needs the label `ate.dev/api-access: "true"`, or ate-api's NetworkPolicy
-  drops the API's connections. `deploy/kind/api.yaml` sets it.
+- Only Substrate and the agents run on the cluster. The API and Postgres run in podman next to it,
+  as production has them on Cloud Run and Cloud SQL.
+- `deploy/kind/deploy.sh` builds the agent image, sets up the worker pool and template, and starts
+  the API with `compose.yaml` plus `deploy/kind/compose.yaml`. Run it again after a change: each
+  agent image gets a new template, because templates are immutable. Set `CONTAINER_TOOL=podman` in
+  `env.local.sh` with rootless podman. `kubectl ate` must be on `PATH` (`~/go/bin`).
+- `deploy/kind/identity.sh` gives the API the identity `homework/api` with no pod: a service account
+  token for ate-api, and a client certificate for the router from a PodCertificateRequest. They last
+  **24 hours**; rerun it after that, and the API picks them up without a restart. The files, with a
+  private key, stay in the git-ignored `deploy/kind/.identity/`.
+- `deploy/kind/forward.sh` keeps port-forwards to ate-api (8443) and the router (9443) up, on
+  `127.0.0.1` only. `deploy.sh` starts it. The API uses the host network to reach them, and binds to
+  `127.0.0.1` itself, so nothing reaches the LAN.
+- `deploy/kind/e2e.sh` sends jobs through the API and checks each job's actor: 10 s to the answer,
+  suspended, feedback wakes it, accepted deletes it, and four jobs at once on two workers.
 - The router only accepts mTLS. `deploy/kind/router-client.yaml` runs a debug pod with the API's
   identity (`spiffe://cluster.local/ns/homework/sa/api`); its header shows the curl to call an actor.
 - Actor commands: `kubectl ate create actor ...`, `kubectl ate suspend actor ... --mode=sync`; the

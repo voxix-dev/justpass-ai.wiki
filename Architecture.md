@@ -42,7 +42,7 @@ directly, so `run_code` goes agent → Context API → sandbox actor.
 | From → to | Transport | Auth |
 |-----------|-----------|------|
 | Web → API | HTTPS, same origin under `/api/**` (no CORS) | Firebase ID token in `Authorization: Bearer`, no cookies |
-| API → ate-api (create, suspend, delete actors) | gRPC, TLS | Service account token with audience `api.ate-system.svc`; an access policy makes it editor of the `justpass-agents` atespace |
+| API → ate-api (create, suspend, delete actors) | gRPC, TLS | Bearer token; an access policy makes its identity editor of the `justpass-agents` atespace. Locally a service account token, on Cloud Run a Google identity token |
 | API → agent actor | Substrate atenet router | mTLS, the API's SPIFFE ID must be on the router allowlist |
 | Agent → Context API | HTTPS | HMAC-signed token for one role in one round of one job |
 | Agent → OpenRouter / search | Substrate egress gateway | Gateway injects the API keys; the actor never holds them |
@@ -59,7 +59,8 @@ prefix, because Firebase Hosting forwards it.
   stripped. Every PR can get a preview URL.
 - **API**: Cloud Run (serverless). Not on the Substrate cluster: Substrate changes the control plane,
   and a cluster for the API alone is overkill.
-- **Agents**: Substrate on GKE, one zonal cluster, node pool scaled to zero when idle. Without
+- **Agents**: Substrate on GKE, one zonal cluster, node pool scaled to zero when idle. Substrate is
+  the only thing on the cluster: the API and Postgres never run there, locally included. Without
   Substrate (compose, CI, a laptop), `AGENT_URL` sends every job to one plain agent server instead,
   which has nothing to suspend or delete.
 - **Data**: Cloud SQL Postgres (databases `app` and `substrate` on one instance), Cloud Storage
