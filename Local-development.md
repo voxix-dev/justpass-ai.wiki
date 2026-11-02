@@ -14,7 +14,6 @@ uv run --env-file .env uvicorn api.main:app --reload            # http://localho
 
 Or run the API and one agent in containers next to the database: `podman compose up -d --build api`
 (also on `localhost:8000`; it applies the migrations on start). Docker works the same.
-`AGENT_SOLVE_SECONDS` sets how long the fake agent waits, 10 by default.
 
 Ports taken? `API_PORT` moves the API for compose and `pnpm dev`. `DB_PORT` moves Postgres; change the
 port in `.env` too. `/health` says the process is up; `/ready` also checks the database, and is what
@@ -27,8 +26,8 @@ tests are skipped.
 
 See [apps/web/README.md](https://github.com/voxix-dev/justpass-ai/blob/main/apps/web/README.md). `pnpm dev` serves on `localhost:5173` and proxies
 `/api/**` to the API on `localhost:8000`. `pnpm e2e` runs the Playwright tests against that API (CI runs them
-against the compose `api` service). They need `AGENT_SOLVE_SECONDS=0`, and they are timing sensitive: don't
-build images at the same time.
+against the compose `api` service). The fake agent takes 10 s a round, so they run in parallel and
+take about two minutes. They are timing sensitive: don't build images at the same time.
 
 ## Auth
 
@@ -46,31 +45,31 @@ refuses emulator mode with a non-`demo-*` project ID.
 Agents run as Substrate actors on a local kind cluster (rootless podman works).
 
 ```
-source deploy/kind/env.sh
+source deploy/local/env.sh
 ```
 
 - `env.sh` sets `KUBECONFIG=~/.kube/substrate-kind.yaml` (never `~/.kube/config`) and
   `ATE_INGRESS_ALLOWED_SPIFFE_IDS`, the clients the atenet router accepts.
-- Machine-specific settings (container runtime, Go location) go in `deploy/kind/env.local.sh`,
+- Machine-specific settings (container runtime, Go location) go in `deploy/local/env.local.sh`,
   which is not committed.
 - Build the cluster with Substrate's quickstart (`hack/create-kind-cluster.sh` in the Substrate
   repo). Images go to the local registry at `localhost:5001`.
 - Only Substrate and the agents run on the cluster. The API and Postgres run in podman next to it,
   as production has them on Cloud Run and Cloud SQL.
-- `deploy/kind/deploy.sh` builds the agent image, sets up the worker pool and template, and starts
-  the API with `compose.yaml` plus `deploy/kind/compose.yaml`. Run it again after a change: each
+- `deploy/local/deploy.sh` builds the agent image, sets up the worker pool and template, and starts
+  the API with `compose.yaml` plus `deploy/local/compose.yaml`. Run it again after a change: each
   agent image gets a new template, because templates are immutable. Set `CONTAINER_TOOL=podman` in
   `env.local.sh` with rootless podman. `kubectl ate` must be on `PATH` (`~/go/bin`).
-- `deploy/kind/identity.sh` gives the API the identity `homework/api` with no pod: a service account
+- `deploy/local/identity.sh` gives the API the identity `homework/api` with no pod: a service account
   token for ate-api, and a client certificate for the router from a PodCertificateRequest. They last
   **24 hours**; rerun it after that, and the API picks them up without a restart. The files, with a
-  private key, stay in the git-ignored `deploy/kind/.identity/`.
-- `deploy/kind/forward.sh` keeps port-forwards to ate-api (8443) and the router (9443) up, on
+  private key, stay in the git-ignored `deploy/local/.identity/`.
+- `deploy/local/forward.sh` keeps port-forwards to ate-api (8443) and the router (9443) up, on
   `127.0.0.1` only. `deploy.sh` starts it. The API uses the host network to reach them, and binds to
   `127.0.0.1` itself, so nothing reaches the LAN.
-- `deploy/kind/e2e.sh` sends jobs through the API and checks each job's actor: 10 s to the answer,
+- `deploy/local/e2e.sh` sends jobs through the API and checks each job's actor: 10 s to the answer,
   suspended, feedback wakes it, accepted deletes it, and four jobs at once on two workers.
-- The router only accepts mTLS. `deploy/kind/router-client.yaml` runs a debug pod with the API's
+- The router only accepts mTLS. `deploy/local/router-client.yaml` runs a debug pod with the API's
   identity (`spiffe://cluster.local/ns/homework/sa/api`); its header shows the curl to call an actor.
 - Actor commands: `kubectl ate create actor ...`, `kubectl ate suspend actor ... --mode=sync`; the
   next request resumes it.

@@ -30,7 +30,7 @@ resuming faster.
 
 **Agent actor** (`apps/agent`). One Substrate actor (gVisor sandbox) per job. It serves `/readyz`
 and `POST /run`, whose body and reply are `AgentRun` and `AgentAnswer` in `packages/shared`. For now
-the agent is a fake: it waits 10 seconds (`AGENT_SOLVE_SECONDS`) and returns a fixed answer, and a
+the agent is a fake: it waits 10 seconds and returns a fixed answer, and a
 task with the whole word "fail" gets no answer. See [Agents](Agents).
 
 **Sandbox actor**. Runs model-written code for the solver role. A separate actor with no

@@ -33,8 +33,11 @@
   always requires mTLS; expose both through internal L4 load balancers. The token and certificate
   must rotate. Cloud Run would also stop a background task once the response is sent, unless CPU is
   always allocated.
-- A real agent run can take many minutes, longer than a held-open `POST /run` should last
-  (`SOLVE_TIMEOUT` is 120 s). It should report its result to the API instead, with the Context API.
+- `POST /run` has no overall time limit, because a real agent takes as long as it takes. The agent
+  writes a newline every 5 s while it works, and the API gives up after 60 s without a byte
+  (`IDLE_TIMEOUT`), which also covers waking a suspended actor. The connection stays open for the
+  whole run, so an API restart loses the run in flight and runs the round again. Reporting the
+  result through the Context API would remove that.
 - A failed revision leaves no record: the round is dropped, and only the web app noticing the job
   come back on the old round tells the student, with the feedback kept in the page. A reload in the
   moment between the two loses that text and the message, though not the answer. Record failed

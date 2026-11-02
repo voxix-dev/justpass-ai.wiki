@@ -35,8 +35,9 @@ dispatcher then works in the background:
 1. Move the job to `processing`.
 2. Create the actor `job-<id>` from the template, unless an earlier round already did.
 3. `POST /run` through the router, which wakes a suspended actor. An actor fills its worker, so
-   when all workers are taken the router answers 503 and the job waits for one, up to 60 s. Any
-   other error gets one retry.
+   when all workers are taken the router answers 503 and the job waits for one, up to 60 s. The
+   reply streams a newline every 5 s until the answer; 60 s without a byte is an error. Errors
+   other than the 503 get one retry.
 4. Suspend the actor, or delete it if there is no answer: a crashed actor can't be resumed, so the
    next try needs a fresh one.
 5. Save the result. An answer moves the job to `awaiting_review`. No answer in round 1 moves it to
