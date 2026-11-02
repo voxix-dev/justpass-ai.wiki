@@ -35,6 +35,10 @@
   always allocated.
 - A real agent run can take many minutes, longer than a held-open `POST /run` should last
   (`SOLVE_TIMEOUT` is 120 s). It should report its result to the API instead, with the Context API.
+- A failed revision leaves no record: the round is dropped, and only the web app noticing the job
+  come back on the old round tells the student, with the feedback kept in the page. A reload in the
+  moment between the two loses that text and the message, though not the answer. Record failed
+  revisions in the API, with the real agent.
 - `POST /run` is not idempotent. A retry or a restart can run a round twice in the actor. That is
   harmless for the fake agent, but costs double with a real one, and a suspend can freeze the
   orphaned run in the actor's memory. Make `/run` join a run already in progress before it pays for
