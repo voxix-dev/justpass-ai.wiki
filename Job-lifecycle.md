@@ -41,20 +41,30 @@ dispatcher then works in the background:
 4. Suspend the actor, or delete it if there is no answer: a crashed actor can't be resumed, so the
    next try needs a fresh one.
 5. Save the result. An answer moves the job to `awaiting_review`. No answer in round 1 moves it to
-   `failed`. No answer to feedback drops that round and moves the job back to `awaiting_review` on
-   the last answer: `failed` is final, and a failed revision must not cost the student the answer
-   they have. The web app sees the job come back on the old round, says so, and keeps the feedback
-   text so they can ask again.
+   `failed`. No answer to feedback marks that round `failed_at`, keeps its row and artifacts, and moves the
+   job back to `awaiting_review` on the last answer: `failed` is final, and a failed revision must
+   not cost the student the answer they have. The Jobs API shows the newest round that did not
+   fail, and reports the failed round's feedback as `failedFeedback`, so the web app says the
+   revision failed and puts the text back in the box, even after a reload. Round numbers can have
+   gaps: the next feedback is the newest round plus one, and the web app never shows the number.
 
 Step 4 comes before step 5 on purpose. The student can only reply once the result is saved, so a
 reply can't reach an actor that is still being suspended. A clean-up is tried three times, and one
 that still fails is logged and costs an idle actor, never the answer. Accepting deletes the actor
 in the background.
 
-Each round runs as a task inside the API process. If the process dies, the job stays in `processing`,
-and the next start-up runs every unfinished round again; the actor is reused. A run that finds its
-round already finished or replaced changes nothing. A process never runs the same round twice, but
-there is no claim across processes, so there must be one API instance.
+Each round runs as a task inside an API process, which first claims it in the database: a lease
+(`lease_id`, `lease_until`) on the `job_rounds` row, taken in the transaction that holds the job lock,
+using the database clock. The lease lasts 60 s and the run renews it every 20 s. A sweep at start-up
+and every 30 s picks up the newest round of every `received` or `processing` job whose lease has
+expired, so a crashed or restarted instance's rounds are run again, and two instances do not run
+the same round. A round can be claimed 3 times (`claims`); after that it stays `processing` and is
+logged, which bounds paid retries. Finishing a round needs the process's own `lease_id`, so one that
+lost its lease changes nothing. The actor is reused.
+
+`POST /run` on the agent is idempotent per job and round: a second call joins the run in progress
+(or returns the finished answer) instead of starting another, and a caller hanging up does not
+cancel the work. A run that raised is dropped, so a retry runs again.
 
 If Postgres can't be reached, a round keeps retrying its database steps every 5 s, and so does
 recovery at start-up, so a short outage doesn't cost a finished answer. Other errors are not retried:

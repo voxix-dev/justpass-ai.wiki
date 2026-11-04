@@ -3,7 +3,7 @@
 ```
 web (SPA) ──/api/** + Firebase ID token──▶ API (FastAPI) ──▶ Postgres, object storage
                                             │      ▲
-                              start/resume  │      │ Context API (per-job token, not built yet)
+                              start/resume  │      │ Context API (per-round token)
                                             ▼      │
                                   agent actor (Substrate, gVisor) ──egress gateway──▶ OpenRouter, search API
                                             │
@@ -22,8 +22,10 @@ that file is the only interface between frontend and backend.
   own jobs. It answers at once; the agent works in the background and the web app polls.
 - *Dispatcher*: runs each round on the job's agent actor, saves the answer, and suspends or deletes
   the actor (see [Job lifecycle](Job-lifecycle#how-a-round-runs)).
-- *Context API* (not built yet): the tools agents call (`read_artifact`, `write_artifact`,
-  `get_profile`, `search_history`, `update_memory`, `run_code`, ...).
+- *Context API*: the tools agents call, as `POST /v1/context/<tool>` (`get_task`, `read_artifact`,
+  `write_artifact`, `get_profile`, `get_subject_memory`, `update_memory`, `list_history`,
+  `search_history`). It is not in `contracts/openapi.json`: only agents call it. One agent has all
+  the tools; there are no roles. `run_code` is not built.
 
 It also enforces the spend limits. Postgres is the source of truth; a Substrate snapshot only makes
 resuming faster.
@@ -31,7 +33,9 @@ resuming faster.
 **Agent actor** (`apps/agent`). One Substrate actor (gVisor sandbox) per job. It serves `/readyz`
 and `POST /run`, whose body and reply are `AgentRun` and `AgentAnswer` in `packages/shared`. For now
 the agent is a fake: it waits 10 seconds and returns a fixed answer, and a
-task with the whole word "fail" gets no answer. See [Agents](Agents).
+task with the whole word "fail" gets no answer. With a Context API to reach, it reads the task and
+profile and writes a draft through it, and shows the student's feedback in its answer. `AgentRun`
+and its `context` grant forbid unknown fields, so the API and agent images deploy together. See [Agents](Agents).
 
 **Sandbox actor**. Runs model-written code for the solver role. A separate actor with no
 EgressPolicy (so no network) and no tokens or user data. An actor can't call another actor
@@ -44,7 +48,7 @@ directly, so `run_code` goes agent → Context API → sandbox actor.
 | Web → API | HTTPS, same origin under `/api/**` (no CORS) | Firebase ID token in `Authorization: Bearer`, no cookies |
 | API → ate-api (create, suspend, delete actors) | gRPC, TLS | Bearer token; an access policy makes its identity editor of the `justpass-agents` atespace. Locally a service account token, on Cloud Run a Google identity token |
 | API → agent actor | Substrate atenet router | mTLS, the API's SPIFFE ID must be on the router allowlist |
-| Agent → Context API | HTTPS | HMAC-signed token for one role in one round of one job |
+| Agent → Context API | HTTPS | HMAC-signed token for one round of one job (2 h) |
 | Agent → OpenRouter / search | Substrate egress gateway | Gateway injects the API keys; the actor never holds them |
 | API → sandbox actor | Substrate atenet router | mTLS, same as above |
 

@@ -43,26 +43,19 @@
 - `POST /run` has no overall time limit, because a real agent takes as long as it takes. The agent
   writes a newline every 5 s while it works, and the API gives up after 60 s without a byte
   (`IDLE_TIMEOUT`), which also covers waking a suspended actor. The connection stays open for the
-  whole run, so an API restart loses the run in flight and runs the round again. Reporting the
-  result through the Context API would remove that.
-- A failed revision leaves no record: the round is dropped, and only the web app noticing the job
-  come back on the old round tells the student, with the feedback kept in the page. A reload in the
-  moment between the two loses that text and the message, though not the answer. Record failed
-  revisions in the API, with the real agent.
-- `POST /run` is not idempotent. A retry or a restart can run a round twice in the actor. That is
-  harmless for the fake agent, but costs double with a real one, and a suspend can freeze the
-  orphaned run in the actor's memory. Make `/run` join a run already in progress before it pays for
-  models.
-- Rounds are claimed per process, not in the database. Two API instances would repeat each other's
-  rounds at start-up, which wastes a run and can leave an actor awake. Cloud Run scales instances by
-  itself, so this needs a database claim or lease, or a limit of one instance, before the first
-  deploy.
+  whole run, so an API restart loses the connection and the round is claimed again once its lease
+  runs out, which joins the agent's run in progress. Reporting the result through the Context API
+  would let the agent finish without a connection.
 - Nothing limits how many actors run at once; a job waits up to 60 s for a free worker, then fails.
   Add a limit with the spend limits.
 - Actors are not swept. A clean-up that fails three times leaves a running actor holding a worker
   until someone deletes it, and actors of `expired` jobs are never deleted, because there is no
   expiry sweeper yet. A sweep needs `ListActors` compared with job status.
 - The `run_code` relay in the Context API is not built yet.
+- Actors on the kind cluster cannot reach the API on the host, so locally they get no Context API
+  (`CONTEXT_API_URL` is empty) and the fake agent works from the task text in `AgentRun`. A real agent
+  needs an egress path from actors to the API, which on Cloud Run means the API's public URL through
+  the egress gateway. The API and Postgres never run on the cluster.
 - The Jobs API answers in the web app's shape: `queued`/`running`/`done`/`failed` plus `accepted`,
   mapped from the job's status (`done` covers `awaiting_review`, `accepted` and `expired`). Feedback
   adds a round to the same job. Still missing: auth (every job belongs to one dev user), photo

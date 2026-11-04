@@ -10,8 +10,9 @@ and a way to send data out (web fetch counts, since a URL can carry data). The t
 no role all three.
 
 > **Not enforced today.** Roles are gone from the code, and with them `tests/test_roles.py`, so
-> nothing checks this rule. That is safe only because the agent is a fake with no tools, no model
-> and no EgressPolicy, so no network. **Before the one real agent gets tools,** decide how it keeps
+> nothing checks this rule. The fake agent now holds the Context API tools, which reach private data
+> (profile, memory, history), and any agent can call all of them. That is safe only because it has no
+> model, reads no untrusted content and has no EgressPolicy, so no network. **Before the one real agent gets tools,** decide how it keeps
 > this rule: an agent holding private data and reading web pages has all three.
 
 ## What each role can touch
@@ -55,8 +56,12 @@ Feedback is shown as plain text, never pasted into the answer's Markdown.
 
 ## Tokens and secrets
 
-- Context API tokens (planned) are HMAC-signed (`CONTEXT_TOKEN_SECRET`), and stay in the harness;
-  they never appear in a prompt. Every query is filtered by the token's job and user.
+- Context API tokens are HMAC-SHA256 signed (`CONTEXT_TOKEN_SECRET`, at least 32 characters; the API
+  refuses to start with a `CONTEXT_API_URL` and no valid secret). One token covers one round of one
+  job and lasts 2 h; the dispatcher mints a fresh one per claim. It travels in `AgentRun.context`,
+  stays in the harness, and never appears in a prompt. Every query is filtered by the token's job
+  and user, and writes are refused with 409 unless the job is `processing` and the token's round is
+  the newest.
 - The API reaches Substrate with a short-lived token and client certificate, and its access policy
   covers the `justpass-agents` atespace only. Locally `deploy/local/identity.sh` writes both to a
   git-ignored folder; they last 24 hours.

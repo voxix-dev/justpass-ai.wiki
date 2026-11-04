@@ -15,6 +15,13 @@ uv run --env-file .env uvicorn api.main:app --reload            # http://localho
 Or run the API and one agent in containers next to the database: `podman compose up -d --build api`
 (also on `localhost:8000`; it applies the migrations on start). Docker works the same.
 
+`.env` has two Context API settings. `CONTEXT_TOKEN_SECRET` signs the agent's tokens (at least 32
+characters, for example `openssl rand -hex 32`); compose refuses to start the API without it.
+`CONTEXT_API_URL` is where the agent reaches the API (`http://localhost:8000`; compose sets
+`http://api:8000`). Leave it empty and the agent gets no Context API and works from the task text.
+The API on the host cannot be reached from the actors on kind, so `deploy/local/compose.yaml` leaves
+it empty there.
+
 Ports taken? `API_PORT` moves the API for compose and `pnpm dev`. `DB_PORT` moves Postgres; change the
 port in `.env` too. `/health` says the process is up; `/ready` also checks the database, and is what
 the compose healthcheck uses.

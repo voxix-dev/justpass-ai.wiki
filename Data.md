@@ -14,8 +14,8 @@ Only the API touches the database and storage. Migrations use Alembic.
 |-------|-------|
 | `users` | Internal id, `auth_provider` + `auth_subject` (Firebase UID), locale, grading scale, school level, `consent_at` |
 | `jobs` | One homework request: input, subject, level, language, status, `review_deadline` |
-| `job_rounds` | One agent run per round; round 2+ come from feedback |
-| `artifacts` | What agents wrote (notes, drafts, reviews, `final`), per round. Agents pass ids, not content |
+| `job_rounds` | One agent run per round; round 2+ come from feedback. `failed_at` marks a round with no answer (the row stays); `lease_id`, `lease_until` and `claims` say which API process runs it |
+| `artifacts` | What agents wrote (notes, drafts, reviews, `final`), per round, with an optional `title`. Agents pass ids, not content |
 | `memory_docs` | `profile` or one doc per subject, `content_md`, version, full-text `tsv` |
 
 Planned: `files` (storage path, MIME type, extracted text), `llm_calls` (model, tier, tokens,
