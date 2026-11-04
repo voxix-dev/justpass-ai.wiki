@@ -27,6 +27,13 @@
 
 ## Open questions
 
+- How the agents are deployed. Substrate has only one Kubernetes resource here, the worker pool, which
+  is a kustomize base (`kubectl apply -k`, GitOps later). The atespace, its access policy and the
+  actor template live in ate-api, which has no declarative path, so `deploy/substrate/agents.yaml`
+  describes them and `python -m api.substrate_sync` makes ate-api match it, as Substrate's own
+  `ate-setup` does. Templates are immutable: each one is named after its content. A test keeps the
+  template's limits inside the worker's. In production the sync should run in CI as an ate-api owner
+  (`--authz-bootstrap-owners`); that is not built.
 - How the API on Cloud Run reaches Substrate. Nothing has to run on the cluster for it, but none of
   this is built: add a Google JWT provider to ate-api and grant the service account's numeric `sub`;
   give the router a client certificate from a custom CA, because the router has no JWT support and

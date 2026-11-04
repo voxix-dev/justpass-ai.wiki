@@ -56,10 +56,24 @@ source deploy/local/env.sh
   repo). Images go to the local registry at `localhost:5001`.
 - Only Substrate and the agents run on the cluster. The API and Postgres run in podman next to it,
   as production has them on Cloud Run and Cloud SQL.
-- `deploy/local/deploy.sh` builds the agent image, sets up the worker pool and template, and starts
-  the API with `compose.yaml` plus `deploy/local/compose.yaml`. Run it again after a change: each
-  agent image gets a new template, because templates are immutable. Set `CONTAINER_TOOL=podman` in
-  `env.local.sh` with rootless podman. `kubectl ate` must be on `PATH` (`~/go/bin`).
+- `deploy/local/deploy.sh` builds the agent image, applies the worker pool with
+  `kubectl apply -k deploy/local`, creates the atespace, access policy and actor template in ate-api
+  with `uv run python -m api.substrate_sync`, and starts the API with `compose.yaml` plus
+  `deploy/local/compose.yaml`. Run it again after a change: each agent image or size gets a new
+  template, because templates are immutable, and the unchanged parts stay as they are. Set
+  `CONTAINER_TOOL=podman` in `env.local.sh` with rootless podman. `kubectl ate` must be on `PATH`
+  (`~/go/bin`) for `e2e.sh`.
+- Agent sizing: the worker pool (`deploy/substrate/agent-pool.yaml`, a kustomize base) and the
+  template (`deploy/substrate/agents.yaml`, which also holds the atespace and access policy) are
+  plain files, with no templating. The sandbox must fit inside its worker, and a unit test fails if
+  the two drift apart. The local overlay `deploy/local/kustomization.yaml` only sets the worker
+  image to a tag in the local registry: Substrate accepts any non-empty `workerImage`.
+- `substrate_sync` needs an owner: creating an atespace takes global owner, and its access policy
+  atespace owner, while the API's own identity is only an editor. `deploy.sh` mints a 10-minute token
+  for `ate-client`, a bootstrap owner of the kind cluster, and deletes it afterwards. A changed
+  access policy is replaced (with the stored uid and version as preconditions); a template is never
+  changed. In production this would run in CI as an identity in ate-api's bootstrap owners; that is
+  not built yet.
 - `deploy/local/identity.sh` gives the API the identity `homework/api` with no pod: a service account
   token for ate-api, and a client certificate for the router from a PodCertificateRequest. They last
   **24 hours**; rerun it after that, and the API picks them up without a restart. The files, with a
