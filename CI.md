@@ -20,6 +20,14 @@ Changes reach `main` through PRs with green checks. One PR is one small feature 
 `main`; no stacked PRs. A PR that depends on another waits until that one is merged. Rules:
 [AGENTS.md](https://github.com/voxix-dev/justpass-ai/blob/main/AGENTS.md#pull-requests).
 
+## Images
+
+Once the checks pass on `main`, the `images` job publishes `ghcr.io/voxix-dev/justpass-ai/api` and
+`ghcr.io/voxix-dev/justpass-ai/agent`, each tagged with the commit SHA. An ActorTemplate needs the
+agent image pinned by digest: use the digest of the SHA tag (`crane digest <image>:<sha>`). Substrate
+pulls anonymously, so the `agent` package must be public. GHCR makes a new package private, and a
+workflow can't change that: an org owner sets it once in the package settings.
+
 ## Evals
 
 Real homework samples with what a good answer must contain (`evals/`). They cost model credits, so
