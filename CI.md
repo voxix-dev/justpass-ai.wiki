@@ -12,6 +12,8 @@ run the rest with the commands in [AGENTS.md](https://github.com/voxix-dev/justp
 | Tests | pytest against Postgres 18 | Regressions |
 | Coverage of changed lines | diff-cover, 70% | Untested additions |
 | API contract | `api.export_openapi` must leave `contracts/` unchanged | Forgotten contract updates |
+| Protobuf | grpcio-tools regen must leave `ate_pb2.py(i)` unchanged; buf lint and format | Stale stubs, messy `ate.proto` |
+| Substrate API subset | `test_ate_proto.py` against upstream `ateapi.proto` at a pinned commit | Wrong field number, type or oneof |
 | Web | oxlint, tsc, vite build, generated client matches contract | Frontend breakage, client drift |
 | End to end | Playwright (Chromium) against the compose `api` and `agent` services and Postgres | Web and API out of step |
 | Secrets | gitleaks | Keys in code or history |
