@@ -24,11 +24,12 @@ Changes reach `main` through PRs with green checks. One PR is one small feature 
 
 ## Images
 
-The API image goes to Artifact Registry, see [Deploy](#deploy). Once the checks pass on `main`, the `images` job publishes `ghcr.io/voxix-dev/justpass-ai/api` and
+Once the checks pass on `main`, the `images` job publishes `ghcr.io/voxix-dev/justpass-ai/api` and
 `ghcr.io/voxix-dev/justpass-ai/agent`, each tagged with the commit SHA. An ActorTemplate needs the
 agent image pinned by digest: use the digest of the SHA tag (`crane digest <image>:<sha>`). Substrate
 pulls anonymously, so the `agent` package must be public. GHCR makes a new package private, and a
-workflow can't change that: an org owner sets it once in the package settings.
+workflow can't change that: an org owner sets it once in the package settings. Production does not use the
+ghcr API image: the deploy job builds its own and pushes it to Artifact Registry, see [Deploy](#deploy).
 
 ## Deploy
 
