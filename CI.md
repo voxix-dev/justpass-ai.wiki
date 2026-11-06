@@ -24,11 +24,24 @@ Changes reach `main` through PRs with green checks. One PR is one small feature 
 
 ## Images
 
-Once the checks pass on `main`, the `images` job publishes `ghcr.io/voxix-dev/justpass-ai/api` and
+The API image goes to Artifact Registry, see [Deploy](#deploy). Once the checks pass on `main`, the `images` job publishes `ghcr.io/voxix-dev/justpass-ai/api` and
 `ghcr.io/voxix-dev/justpass-ai/agent`, each tagged with the commit SHA. An ActorTemplate needs the
 agent image pinned by digest: use the digest of the SHA tag (`crane digest <image>:<sha>`). Substrate
 pulls anonymously, so the `agent` package must be public. GHCR makes a new package private, and a
 workflow can't change that: an org owner sets it once in the package settings.
+
+## Deploy
+
+`.github/workflows/deploy.yml` runs after `ci` succeeds on a push to `main`, and only when the repository
+variable `GCP_PROJECT_ID` is set (the GCP project is not live yet). It skips if `main` has moved on, so a late
+older run cannot roll back a newer deploy. It authenticates with Workload Identity Federation, restricted to
+this repository and owner IDs, the `main` branch and the deploy workflow. It pushes the API image to Artifact
+Registry tagged with the commit SHA, then updates the Cloud Run image through the v2 REST API
+(`deploy/gcp/deploy-api.sh`). Terraform ignores the image, so CI owns it.
+
+Two more CI jobs cover the infrastructure: `terraform` (fmt, validate, `terraform test` of the module) and
+`gcp-e2e` (the module and the deploy script against floci-gcp, see
+[Local development](Local-development#testing-the-gcp-setup-locally)).
 
 ## Evals
 

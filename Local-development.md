@@ -100,3 +100,14 @@ source deploy/local/env.sh
   Pods get new IPs but workers keep the ones they registered, so every request to an actor fails
   with a 503 and `UF,URX` in the router's Envoy log. Recreate the workers:
   `kubectl -n justpass-agents delete pod -l ate.dev/worker-pool=agent`.
+
+## Testing the GCP setup locally
+
+`deploy/gcp/local-e2e.sh` runs the Terraform module and the deploy script against floci-gcp, an emulator that
+runs Cloud SQL and Cloud Run as containers. It starts floci-gcp, builds the API image, applies
+`deploy/terraform/local`, deploys with the script CI uses and checks that the API answers from its database.
+`local-e2e.sh down` removes everything. CI runs it as `gcp-e2e`.
+
+- Rootless podman needs `systemctl --user enable --now podman.socket`; `ENGINE=docker` uses Docker.
+- The module's `emulator = true` mode swaps what floci does not support: the Cloud SQL socket volume and
+  Secret Manager references become a plain `host:port` database connection and plain environment values.

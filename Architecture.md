@@ -74,5 +74,17 @@ prefix, because Firebase Hosting forwards it.
   kind). See [Local development](Local-development).
 
 > **Note: cloud provider.** Access to the GCP account is currently blocked by Google's account
-> review. The target cloud may change to AWS or Azure soon. Until that is settled, cloud
-> infrastructure code (Terraform, cloud manifests) is on hold and development runs locally.
+> review. The target cloud may change to AWS or Azure soon. Terraform for the API (Cloud Run) and
+> Postgres (Cloud SQL) exists in `deploy/terraform` (module, `prod` and `local` roots), but the GCP
+> project is not live yet, so the deploy job is gated on repository variables. GKE and Substrate
+> infrastructure is still to come; development runs locally.
+
+### API on Cloud Run
+
+- Public invoker: the API verifies Firebase tokens itself.
+- Min 1 instance with CPU always allocated, because the dispatcher sweeps in the background.
+- Cloud SQL through the unix socket volume; secrets from Secret Manager. Cloud SQL accepts encrypted
+  connections only.
+- Terraform ignores the image, so CI owns it (see [CI](CI#deploy)).
+- Terraform state lives in a GCS bucket made by hand. It holds the secrets, so it has versioning,
+  uniform bucket-level access and read access for admins only.
