@@ -64,9 +64,11 @@ the same round. A round can be claimed 3 times (`claims`); after that it stays `
 logged, which bounds paid retries. Finishing a round needs the process's own `lease_id`, so one that
 lost its lease changes nothing. The actor is reused.
 
-`POST /run` on the agent is idempotent per job and round: a second call joins the run in progress
-(or returns the finished answer) instead of starting another, and a caller hanging up does not
-cancel the work. A run that raised is dropped, so a retry runs again.
+`POST /run` on the agent is idempotent per job, round and lease (`lease_id`, which the dispatcher
+sends): a second call under the same lease joins the run in progress (or returns the finished
+answer) instead of starting another, and a caller hanging up does not cancel the work. A run that
+raised is dropped, so a retry runs again. A round claimed again under a new lease gets a run of its
+own, because the old run holds a Context token for the old lease, whose writes the API refuses.
 
 If Postgres can't be reached, a round keeps retrying its database steps every 5 s, and so does
 recovery at start-up, so a short outage doesn't cost a finished answer. Other errors are not retried:

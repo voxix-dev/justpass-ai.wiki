@@ -44,8 +44,8 @@
   writes a newline every 5 s while it works, and the API gives up after 60 s without a byte
   (`IDLE_TIMEOUT`), which also covers waking a suspended actor. The connection stays open for the
   whole run, so an API restart loses the connection and the round is claimed again once its lease
-  runs out, which joins the agent's run in progress. Reporting the result through the Context API
-  would let the agent finish without a connection.
+  runs out, and the new claim starts a run of its own on the agent (its lease differs). Reporting
+  the result through the Context API would let the agent finish without a connection.
 - Nothing limits how many actors run at once; a job waits up to 60 s for a free worker, then fails.
   Add a limit with the spend limits.
 - Actors are not swept. A clean-up that fails three times leaves a running actor holding a worker
