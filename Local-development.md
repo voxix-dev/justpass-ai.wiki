@@ -114,8 +114,10 @@ source deploy/local/env.sh
   `fs.inotify.max_user_watches=524288`.
 - After a host reboot, start the registry, the kind node and the buildx builder containers again.
   Pods get new IPs but workers keep the ones they registered, so every request to an actor fails
-  with a 503 and `UF,URX` in the router's Envoy log. Recreate the workers:
-  `kubectl -n justpass-agents delete pod -l ate.dev/worker-pool=agent`.
+  with a 503 and `UF,URX` in the router's Envoy log. `deploy.sh` runs `deploy/local/workers.sh --fix`,
+  which finds workers whose registered IP differs from their pod's and recreates them; `e2e.sh` runs it
+  as a check only. Rerun `deploy.sh` too if the context relay was recreated on its own, since the
+  `context-api` EndpointSlice holds the relay's IP.
 
 ## Testing the GCP setup locally
 
