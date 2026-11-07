@@ -1,7 +1,7 @@
 # Agents
 
 **Today there is one fake agent.** It runs in a Substrate actor, one actor per job, waits 10 seconds
-and returns a fixed answer. It has no model and no network. With a Context API to reach it calls three tools: `get_task`, `get_profile` and `write_artifact` (a draft), and its answer repeats the student's feedback in fenced code blocks, so student text never renders as Markdown. This proves the path from the
+and returns a fixed answer. It has no model and no network. With a Context API to reach it calls three tools: `get_task`, `get_profile` and `write_artifact` (a draft; `get_task` lists the rounds by their row numbers, which can have gaps, see [Job lifecycle](Job-lifecycle)), and its answer repeats the student's feedback in fenced code blocks, so student text never renders as Markdown. This proves the path from the
 API through Substrate and back before anything real depends on it.
 
 The plan is to go from here in steps: make the one agent real and let it do everything, and only

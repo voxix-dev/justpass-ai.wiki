@@ -52,10 +52,14 @@
   until someone deletes it, and actors of `expired` jobs are never deleted, because there is no
   expiry sweeper yet. A sweep needs `ListActors` compared with job status.
 - The `run_code` relay in the Context API is not built yet.
-- Actors on the kind cluster cannot reach the API on the host, so locally they get no Context API
-  (`CONTEXT_API_URL` is empty) and the fake agent works from the task text in `AgentRun`. A real agent
-  needs an egress path from actors to the API, which on Cloud Run means the API's public URL through
-  the egress gateway. The API and Postgres never run on the cluster.
+- Actors on kind reach the Context API, and only it, through an egress policy for the Service
+  `context-api`, whose endpoint is an nginx relay that passes only POST `/v1/context/` to the API on
+  the host over a unix socket (see Local development). The API checks each actor's policy every round
+  and replaces it when `CONTEXT_API_URL` has changed, and refuses at start-up a host Substrate would
+  refuse in a rule (an IP address, a trailing dot). Production has no relay: the policy would be a
+  `tls_passthrough` rule for the API's public host on 443 (SNI only; the Context API checks its own
+  token), or an `http` rule where the gateway terminates TLS. Not built yet, because the one real
+  agent does not exist. The API and Postgres never run on the cluster.
 - The Jobs API answers in the web app's shape: `queued`/`running`/`done`/`failed` plus `accepted`,
   mapped from the job's status (`done` covers `awaiting_review`, `accepted` and `expired`). Feedback
   adds a round to the same job. Still missing: auth (every job belongs to one dev user), photo

@@ -20,8 +20,8 @@ received ──dispatch──▶ processing ──result saved──▶ awaiting
 | `expired` | gone | Result kept, snapshot deleted. Late feedback starts a fresh actor. No sweeper sets this state yet |
 | `failed` | gone | Final, after one retry in round 1. A later round that fails returns to the last answer. The student is notified |
 
-Accept and feedback carry the round the student saw, and the API answers 409 if a newer one exists,
-so a stale tab can't accept an answer it never showed.
+Accept and feedback carry the round the student saw (the count above, not the row number), and the API
+answers 409 if it is not the one now shown, so a stale tab can't accept an answer it never showed.
 
 Transitions are defined once in `shared.models.TRANSITIONS`; the API refuses anything else. Load the
 job with `SELECT ... FOR UPDATE` before changing its status, so two requests (for example feedback
@@ -45,8 +45,10 @@ dispatcher then works in the background:
    job back to `awaiting_review` on the last answer: `failed` is final, and a failed revision must
    not cost the student the answer they have. The Jobs API shows the newest round that did not
    fail, and reports the failed round's feedback as `failedFeedback`, so the web app says the
-   revision failed and puts the text back in the box, even after a reload. Round numbers can have
-   gaps: the next feedback is the newest round plus one, and the web app never shows the number.
+   revision failed and puts the text back in the box, even after a reload. The row numbers
+   (`job_rounds.number`) can have gaps: the next feedback is the newest row plus one, and they stay
+   internal. The student counts the rounds that did not fail (1, 2, 3), so there is no gap for them,
+   and the retry of a failed revision is the same "round 2" again.
 
 Step 4 comes before step 5 on purpose. The student can only reply once the result is saved, so a
 reply can't reach an actor that is still being suspended. A clean-up is tried three times, and one

@@ -12,7 +12,8 @@ no role all three.
 > **Not enforced today.** Roles are gone from the code, and with them `tests/test_roles.py`, so
 > nothing checks this rule. The fake agent now holds the Context API tools, which reach private data
 > (profile, memory, history), and any agent can call all of them. That is safe only because it has no
-> model, reads no untrusted content and has no EgressPolicy, so no network. **Before the one real agent gets tools,** decide how it keeps
+> model, reads no untrusted content, and its egress policy allows one host and port, the Context API (on kind,
+> through a relay that passes only the Context API's paths), so it can send data nowhere else. **Before the one real agent gets tools,** decide how it keeps
 > this rule: an agent holding private data and reading web pages has all three.
 
 ## What each role can touch

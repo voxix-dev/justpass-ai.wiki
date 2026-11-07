@@ -19,8 +19,9 @@ Or run the API and one agent in containers next to the database: `podman compose
 characters, for example `openssl rand -hex 32`); compose refuses to start the API without it.
 `CONTEXT_API_URL` is where the agent reaches the API (`http://localhost:8000`; compose sets
 `http://api:8000`). Leave it empty and the agent gets no Context API and works from the task text.
-The API on the host cannot be reached from the actors on kind, so `deploy/local/compose.yaml` leaves
-it empty there.
+On kind, `deploy/local/compose.yaml` sets it to `http://context-api.justpass-agents.svc.cluster.local:8000`,
+the Service the actors reach (see Substrate on kind below). It must be a DNS name without a trailing
+dot, not an IP address: Substrate refuses those in an egress rule, so the API refuses to start.
 
 Ports taken? `API_PORT` moves the API for compose and `pnpm dev`. `DB_PORT` moves Postgres; change the
 port in `.env` too. `/health` says the process is up; `/ready` also checks the database, and is what
@@ -88,8 +89,23 @@ source deploy/local/env.sh
 - `deploy/local/forward.sh` keeps port-forwards to ate-api (8443) and the router (9443) up, on
   `127.0.0.1` only. `deploy.sh` starts it. The API uses the host network to reach them, and binds to
   `127.0.0.1` itself, so nothing reaches the LAN.
+- Actors reach the Context API and nothing else. The API listens on `127.0.0.1` of the host, and
+  rootless podman gives the kind network no route there, so the path is: actor, atunnel, atenet-egress,
+  the Service `context-api` (no selector; `deploy.sh` writes its EndpointSlice with the address of the
+  `context-relay` container on the `kind` network), `context-relay` (nginx: only POST to `/v1/context/`,
+  everything else is refused), a unix socket in a volume, `context-uds` (nginx on the host network), the
+  API. The API never listens on the LAN. Each actor gets an egress policy (one `http` rule for that host
+  and port, see `egress_rules` in `apps/api/src/api/agents.py`) right after `CreateActor`, before its
+  first request wakes it: an actor with no policy gets NXDOMAIN and refused connections. Every round
+  checks the policy again: if the actor's rules differ from the ones `CONTEXT_API_URL` gives now, the
+  API replaces them (`UpdateActorEgressPolicy`), so a changed URL reaches actors that already exist.
+  Deleting the actor deletes its policy. By hand from an actor: `example.com` gives NXDOMAIN, the
+  relay's bare IP gives `403 egress denied`, the Service name works.
 - `deploy/local/e2e.sh` sends jobs through the API and checks each job's actor: 10 s to the answer,
-  suspended, feedback wakes it, accepted deletes it, and four jobs at once on two workers.
+  suspended, a draft artifact per round written through the Context API, the actor's egress policy,
+  the egress tunnel in the atenet-egress logs, feedback wakes it, accepted deletes it, the relay
+  answering 404 for `/jobs` and 401 for a Context call without a token, and four jobs at once on two
+  workers.
 - The router only accepts mTLS. `deploy/local/router-client.yaml` runs a debug pod with the API's
   identity (`spiffe://cluster.local/ns/homework/sa/api`); its header shows the curl to call an actor.
 - Actor commands: `kubectl ate create actor ...`, `kubectl ate suspend actor ... --mode=sync`; the
