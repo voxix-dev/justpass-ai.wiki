@@ -32,9 +32,9 @@ resuming faster.
 
 **Agent actor** (`apps/agent`). One Substrate actor (gVisor sandbox) per job. It serves `/readyz`
 and `POST /run`, whose body and reply are `AgentRun` and `AgentAnswer` in `packages/shared`. With an
-OpenRouter key (sent by the API with each round) it calls the model and its tools; without one it
+OpenRouter key (sent by the API with each round) it calls the model with sympy math tools on the task text alone (no Context API, no documents, and feedback rounds get the fixed sample answer); without one it
 waits 10 seconds and returns a fixed sample answer, and a
-task with the whole word "fail" gets no answer. With a Context API to reach, it reads the task and
+task with the whole word "fail" gets no answer. With a Context API to reach, the fixed-answer path reads the task and
 profile and writes a draft through it, and shows the student's feedback in its answer. `AgentRun`
 and its `context` grant forbid unknown fields, so the API and agent images deploy together. See [Agents](Agents).
 
