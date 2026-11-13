@@ -10,7 +10,7 @@ and a way to send data out (web fetch counts, since a URL can carry data). The t
 no role all three.
 
 > **Not enforced today.** Roles are gone from the code, and with them `tests/test_roles.py`, so
-> nothing checks this rule. The fake agent now holds the Context API tools, which reach private data
+> nothing checks this rule. The agent now holds the Context API tools, which reach private data
 > (profile, memory, history), and any agent can call all of them. That is safe only because it has no
 > model, reads no untrusted content, and its egress policy allows one host and port, the Context API (on kind,
 > through a relay that passes only the Context API's paths), so it can send data nowhere else. **Before the one real agent gets tools,** decide how it keeps
@@ -66,13 +66,13 @@ Feedback is shown as plain text, never pasted into the answer's Markdown.
 - The API reaches Substrate with a short-lived token and client certificate, and its access policy
   covers the `justpass-agents` atespace only. Locally `deploy/local/identity.sh` writes both to a
   git-ignored folder; they last 24 hours.
-- The egress gateway adds the OpenRouter and search keys outside the sandbox.
+- The OpenRouter key is not added at the egress gateway (Substrate egress rules cannot do that). The API sends it with each round, and the actor keeps it in memory only. Egress allows openrouter.ai:443 as TLS passthrough when a key is set.
 - CI authenticates to the cloud with workload identity federation, no JSON key files. Gitleaks runs on every PR.
 - Firebase Auth Emulator mode skips signature checks, so it only starts with a `demo-*` project ID.
 
 ## User data
 
-- Users are mostly minors. Host in the EU; zero data retention on the whole OpenRouter account.
+- Users are mostly minors. Host in the EU. The agent routes to the cheapest provider without a ZDR filter, so a provider may retain prompts; `zdr=true` is the switch if that changes.
 - Every row and storage path carries `user_id`, so deleting a user is one query plus one folder.
 - A "16+ or parental consent" checkbox and `consent_at` for now. Full GDPR/COPPA compliance before
   any paying users.

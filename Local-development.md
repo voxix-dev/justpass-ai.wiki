@@ -8,7 +8,7 @@ cp .env.example .env
 docker compose up -d --wait db
 uv run --env-file .env alembic upgrade head
 uv run --env-file .env pytest
-uv run --env-file .env uvicorn agent.server:app --port 8001 &   # the fake agent, AGENT_URL in .env
+uv run --env-file .env uvicorn agent.server:app --port 8001 &   # the agent, AGENT_URL in .env; OPENROUTER_API_KEY in .env turns on the model
 uv run --env-file .env uvicorn api.main:app --reload            # http://localhost:8000
 ```
 

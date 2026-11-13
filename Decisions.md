@@ -17,7 +17,7 @@
 | Models | Opus 5.5 orchestrator, GPT Sol workers, open models for easy steps, all through OpenRouter | decided |
 | Harness | Hand-written loop with a plain OpenRouter client, no agent framework | decided |
 | Agent memory | Markdown memory docs as Postgres rows, plus agentic search through Context API tools | decided |
-| Agents | One agent for everything first, a fake for now. Roles come back step by step once it works | decided |
+| Agents | One agent for everything first, calling OpenRouter directly (`deepseek/deepseek-v4.1-flash`). Roles come back step by step once it works | decided |
 | Agent permissions | Fixed tools per role; research gets no user data; orchestrator never sees research summaries | target design, not enforced until roles return ([Security](Security#prompt-injection)) |
 | Dispatch | Background task in the API; `POST /run` is answered when the round is done. Unfinished rounds restart at start-up | decided for the fake agent; a real run outlives this, see open questions |
 | Reaching Substrate | gRPC to ate-api with a small vendored `ate.proto`; ate-api has no REST API. The API stays outside the cluster, locally too | decided |

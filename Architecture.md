@@ -31,8 +31,9 @@ It also enforces the spend limits. Postgres is the source of truth; a Substrate 
 resuming faster.
 
 **Agent actor** (`apps/agent`). One Substrate actor (gVisor sandbox) per job. It serves `/readyz`
-and `POST /run`, whose body and reply are `AgentRun` and `AgentAnswer` in `packages/shared`. For now
-the agent is a fake: it waits 10 seconds and returns a fixed answer, and a
+and `POST /run`, whose body and reply are `AgentRun` and `AgentAnswer` in `packages/shared`. With an
+OpenRouter key (sent by the API with each round) it calls the model and its tools; without one it
+waits 10 seconds and returns a fixed sample answer, and a
 task with the whole word "fail" gets no answer. With a Context API to reach, it reads the task and
 profile and writes a draft through it, and shows the student's feedback in its answer. `AgentRun`
 and its `context` grant forbid unknown fields, so the API and agent images deploy together. See [Agents](Agents).
@@ -49,7 +50,7 @@ directly, so `run_code` goes agent → Context API → sandbox actor.
 | API → ate-api (create, suspend, delete actors) | gRPC, TLS | Bearer token; an access policy makes its identity editor of the `justpass-agents` atespace. Locally a service account token, on Cloud Run a Google identity token |
 | API → agent actor | Substrate atenet router | mTLS, the API's SPIFFE ID must be on the router allowlist |
 | Agent → Context API | HTTPS | HMAC-signed token for one round of one job (2 h) |
-| Agent → OpenRouter / search | Substrate egress gateway | Gateway injects the API keys; the actor never holds them |
+| Agent → OpenRouter / search | Substrate egress policy (openrouter.ai:443, TLS passthrough) | The API sends the key with each round; the actor holds it for that round |
 | API → sandbox actor | Substrate atenet router | mTLS, same as above |
 
 The API verifies Firebase ID tokens itself (PyJWT against Google's signing keys), see

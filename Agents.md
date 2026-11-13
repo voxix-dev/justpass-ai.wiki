@@ -1,7 +1,6 @@
 # Agents
 
-**Today there is one fake agent.** It runs in a Substrate actor, one actor per job, waits 10 seconds
-and returns a fixed answer. It has no model and no network. With a Context API to reach it calls three tools: `get_task`, `get_profile` and `write_artifact` (a draft; `get_task` lists the rounds by their row numbers, which can have gaps, see [Job lifecycle](Job-lifecycle)), and its answer repeats the student's feedback in fenced code blocks, so student text never renders as Markdown. This proves the path from the
+**Today there is one agent.** It runs in a Substrate actor, one actor per job. It calls OpenRouter directly with `deepseek/deepseek-v4.1-flash` (`provider.sort=price`, so the cheapest provider) and has sympy math tools plus tools to write documents through the Context API. The API reads `OPENROUTER_API_KEY` from its env and sends it with each round. Without a key it waits 10 seconds and returns a fixed sample answer. With a Context API to reach it also calls `get_task`, `get_profile` and `write_artifact` (a draft; `get_task` lists the rounds by their row numbers, which can have gaps, see [Job lifecycle](Job-lifecycle)), and its answer repeats the student's feedback in fenced code blocks, so student text never renders as Markdown. This proves the path from the
 API through Substrate and back before anything real depends on it.
 
 The plan is to go from here in steps: make the one agent real and let it do everything, and only
@@ -66,7 +65,7 @@ one and fills it in; it plans from scratch only when none fits.
 All model calls go through OpenRouter with a plain HTTP client (no agent framework):
 - Pass `reasoning_details` back unchanged across tool calls.
 - Prompt caching on, one `session_id` per job so the cache stays warm.
-- Route only to zero-data-retention endpoints; check every configured model still has one.
+- The agent routes to the cheapest provider (`provider.sort=price`) without a ZDR filter, so a provider may retain prompts. `zdr=true` is the switch if that changes.
 - Retry 429, 5xx and timeouts with backoff, under a per-call timeout.
 - Subagents are our own `run_agent` tool, not `openrouter:subagent`, which can't reach our storage
   or sandbox.
