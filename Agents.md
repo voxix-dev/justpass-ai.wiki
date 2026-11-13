@@ -1,5 +1,7 @@
 # Agents
 
+> The orchestrator and worker design below is the target and is not built yet. For now there is one agent that holds all tools, with no roles (orchestrator, research, writer, curator, workers). Roles come later if there is time. Today that agent runs `deepseek/deepseek-v4.1-flash` on OpenRouter (cheapest provider) with sympy math tools.
+
 **Today there is one agent.** It runs in a Substrate actor, one actor per job. It calls OpenRouter directly with `deepseek/deepseek-v4.1-flash` (`provider.sort=price`, so the cheapest provider) and has sympy math tools only. It works from the task text alone: it does not use the Context API, writes no documents and keeps no conversation between rounds. Feedback rounds get the fixed sample answer. Context API use, saving documents and feedback rounds on the model come in a later PR. The API reads `OPENROUTER_API_KEY` from its env and sends it with each round. Without a key it waits 10 seconds and returns a fixed sample answer. With a Context API to reach, the fixed-answer path also calls `get_task`, `get_profile` and `write_artifact` (a draft; `get_task` lists the rounds by their row numbers, which can have gaps, see [Job lifecycle](Job-lifecycle)), and its answer repeats the student's feedback in fenced code blocks, so student text never renders as Markdown. This proves the path from the
 API through Substrate and back before anything real depends on it.
 
