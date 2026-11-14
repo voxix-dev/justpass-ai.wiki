@@ -79,8 +79,10 @@ the job stays in `processing` until the next restart.
 - Round 1 answers the request. Each feedback adds a round to the same job.
 - A round's answer is its `final` artifact (at most one per round).
 - Feedback within the snapshot's lifetime restores the snapshot and appends the feedback as a new
-  message. After that, a fresh actor rebuilds the conversation from the transcript in Postgres. Neither
-  the fake agent nor the model path keeps a conversation yet, so today feedback only wakes the same actor.
+  message. After that, a fresh actor rebuilds the conversation from the transcript in Postgres. Today
+  the model path keeps the conversation in the actor's memory, and a fresh actor rebuilds the job from
+  the task and its feedback through the Context API, without the earlier answers. The fake agent keeps
+  no conversation.
 
 ## Timing
 
