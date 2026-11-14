@@ -9,12 +9,15 @@ An injection becomes dangerous when one agent has all three of: private data, un
 and a way to send data out (web fetch counts, since a URL can carry data). The target design gives
 no role all three.
 
-> **Not enforced today.** Roles are gone from the code, and with them `tests/test_roles.py`, so
-> nothing checks this rule. The agent now holds the Context API tools, which reach private data
-> (profile, memory, history), and any agent can call all of them. That is safe only because it has no
-> model, reads no untrusted content, and its egress policy allows one host and port, the Context API (on kind,
-> through a relay that passes only the Context API's paths), so it can send data nowhere else. **Before the one real agent gets tools,** decide how it keeps
-> this rule: an agent holding private data and reading web pages has all three.
+> **How the agent keeps this rule today.** The agent has a model and two roles, `general` and `curator`, in one actor
+> per job, and both reach private data (the profile and memory docs) through the Context API. The only untrusted
+> content they read is the student's own task and feedback, and the Context API shows them only that student's data,
+> so an injection can reach nothing the student could not see anyway. They have no way out: the actor's egress
+> policy allows only the Context API (on kind, through a relay that passes only its paths) and `openrouter.ai` for the
+> model, the agent sends the model only fixed request settings, and no tool fetches a URL or runs code. Roles are kept
+> apart by fixed tool lists in the agent, not by separate actors. A role that needs other egress or must not hold the
+> Context API token, such as running code or web research, gets its own actor and egress policy, reached through a
+> Context API tool, so no single actor has all three.
 
 ## What each role can touch
 

@@ -16,7 +16,7 @@ Only the API touches the database and storage. Migrations use Alembic.
 | `jobs` | One homework request: input, subject, level, language, status, `review_deadline` |
 | `job_rounds` | One agent run per round; round 2+ come from feedback. `failed_at` marks a round with no answer (the row stays); `lease_id`, `lease_until` and `claims` say which API process runs it |
 | `artifacts` | What agents wrote (notes, drafts, reviews, `final`), per round, with an optional `title`. Agents pass ids, not content |
-| `memory_docs` | `profile` or one doc per subject, `content_md`, version, full-text `tsv` |
+| `memory_docs` | `profile` or one doc per subject, `content_md`, `version` (`update_memory` refuses a stale base version with 412, unlike a lost round, which is 409), full-text `tsv` |
 
 Planned: `files` (storage path, MIME type, extracted text), `llm_calls` (model, tier, tokens,
 cost, latency), `feedback`, `grades` (raw plus normalized), `events` (append-only log),
