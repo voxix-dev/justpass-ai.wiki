@@ -34,7 +34,7 @@ described next; everything after the line below is the target design, not the cu
 4. The checkpoint (orchestrator messages and results) is stored, only for the newest run of the job.
 5. The curator runs after the answer, for the newest run only, outside the round's timeout, and never fails the round.
 
-The actor log names each role (`[orchestrator]`, `[general]`, ...) with its model requests, web searches, tools and tokens, and ends with a `[round]` line with the tokens of all roles and OpenRouter's reported cost. Enforcing the daily $1 stop needs the cost in `AgentAnswer`; that is not built.
+The actor log names each role (`[orchestrator]`, `[general]`, ...) with its model requests, web searches, tools and tokens, and ends with a `[round]` line with the tokens of all roles and OpenRouter's reported cost, counted per model response, so a run that fails later still counts what it used. Enforcing the daily $1 stop needs the cost in `AgentAnswer`; that is not built.
 
 ## Limits
 
@@ -46,15 +46,15 @@ The actor log names each role (`[orchestrator]`, `[general]`, ...) with its mode
 | Worker model requests per call | general 25, math 15, writer 3 |
 | `run_agent` calls per round | 6 (the next is `refused`: limit reached, finish now) |
 | Workers at once | 2 |
-| Tokens per round, all roles | 300,000; past it `run_agent` refuses new work |
+| Tokens per round, all roles | 300,000; past it `run_agent` refuses new work, checked again when a call gets a free worker slot |
 | Curator | 60 s, after the round |
 | One model request | 60 s |
 
-A worker that raises or times out becomes a `failed` result with the error's type name; the orchestrator may retry or try another role within the call limit.
+A worker that raises or times out becomes a `failed` result with the error's type name; the orchestrator may retry or try another role within the call limit. A failed Context API call is not a worker failure: it fails the round, as it did for the single agent, so no answer goes out without the document it was meant to save.
 
 ## Fallback
 
-If the orchestrator raises, overruns its limits or ends without a valid `Final`, the round answers with the newest `done` result of `general` or `writer` from this round. With none, `general` runs alone on the whole task in the remaining round time, as the single agent did before. When the round's 300 s run out while the orchestrator works, the newest such result answers, and with none the round fails. `Final` must name at least one result of this round and no id twice. A fallback round stores no new checkpoint. Without a Context API the flow is the same with empty notes, memory and document tools answering that they are unavailable, and no curator.
+If the orchestrator raises, overruns its limits or ends without a valid `Final`, the round answers with the newest `done` result of `general` or `writer` from this round, but only when it holds the round's whole work: every other result of this round is among its inputs. A part of a split task never answers alone. With none, `general` runs alone on the whole task in the remaining round time, as the single agent did before. When the round's 300 s run out while the orchestrator works, the newest such result answers, and with none the round fails. `Final` must name at least one result of this round and no id twice. A fallback round stores no new checkpoint and, when it is the job's newest run, drops the job's checkpoints of this round and later ones, so the next round does not continue an answer the student never got. Without a Context API the flow is the same with empty notes, memory and document tools answering that they are unavailable, and no curator.
 
 ---
 
