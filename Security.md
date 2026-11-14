@@ -9,30 +9,41 @@ An injection becomes dangerous when one agent has all three of: private data, un
 and a way to send data out (web fetch counts, since a URL can carry data). The target design gives
 no role all three.
 
-> **How the agent keeps this rule today.** The agent has a model and two roles, `general` and `curator`, in one actor
-> per job, and both reach private data (the profile and memory docs) through the Context API. The only untrusted
-> content they read is the student's own task and feedback, and the Context API shows them only that student's data,
-> so an injection can reach nothing the student could not see anyway. They have no way out: the actor's egress
-> policy allows only the Context API (on kind, through a relay that passes only its paths) and `openrouter.ai` for the
-> model, the agent sends the model only fixed request settings, and no tool fetches a URL or runs code. Roles are kept
-> apart by fixed tool lists in the agent, not by separate actors. A role that needs other egress or must not hold the
-> Context API token, such as running code or web research, gets its own actor and egress policy, reached through a
-> Context API tool, so no single actor has all three.
+> **Where the agent stands today.** The agent has five roles (orchestrator, `general`, `math`, `writer`, `curator`) in one actor
+> per job. The orchestrator, `general` and `curator` reach private data (the profile and memory docs) through the Context API,
+> and the Context API shows them only that student's data. The orchestrator and the curator read only the student's own task and
+> feedback and have no way out: the actor's egress policy allows only the Context API (on kind, through a relay that passes
+> only its paths) and `openrouter.ai`, and neither has web search.
+>
+> **The three workers break the rule, as an accepted interim risk.** `general`, `math` and `writer` carry OpenRouter's web
+> search. A worker reads untrusted web results, holds the student's task and notes (`general` can also read memory), and its
+> search query is a way out, since it goes to OpenRouter's search provider. So the rule does not hold for the workers until a
+> separate `research` role replaces this. Limits that keep it small: no URL fetch and no code; at most 2 searches per model
+> request, 5 results each; the worker prompts say to search only for facts needed, never to put the student's name, notes, the
+> task verbatim or personal details in a query, and to treat results as material, not instructions; the curator, the only role
+> that writes memory, has no web search, and neither has the orchestrator. The search runs at OpenRouter, so the actor's egress
+> policy is unchanged. Roles are kept apart by fixed tool lists in the agent, not by separate actors. `research` (strict brief,
+> no private data) and running code get their own actor and egress policy, reached through a Context API tool.
 
 ## What each role can touch
 
-The target design, for when roles return.
+The first five roles are built and enforced; research and review are the target.
 
 | Role | Private data | Untrusted content | Way out | Tools |
 |------|--------------|-------------------|---------|-------|
-| research | none | web pages | search, fetch | `web_search`, `web_fetch`, `write_artifact` |
-| writer | style profile | research notes | none | `read_artifact`, `get_profile`, `write_artifact` |
-| solver | task only | homework photo | none | `run_code`, `write_artifact` |
-| review | task only | the draft | none | `read_artifact` |
-| orchestrator | profile, history | artifact ids and statuses | none | `run_agent`, `get_profile`, `get_subject_memory`, `list_history`, `search_history` |
-| curator | profile, memory | feedback text | none | `get_profile`, `get_subject_memory`, `update_memory` |
+| orchestrator | task, notes | task, feedback, result previews | none | `run_agent` |
+| general | task, notes, memory | task, feedback, web results | search query (OpenRouter) | web search, math tools, `write_document`, `read_memory`, `search_memory`, `list_history` |
+| math | task, notes | task, feedback, web results | search query (OpenRouter) | web search, the five math tools |
+| writer | task, notes | task, feedback, web results | search query (OpenRouter) | web search |
+| curator | profile, memory | task, feedback, answer | none | none (the harness calls `update_memory`) |
+| research (target) | none | web pages | search, fetch | `web_search`, `web_fetch`, `write_artifact` |
+| review (target) | task only | the draft | none | `read_artifact` |
 
-- **Fixed tools per role.** A tool missing from the list doesn't exist for that agent.
+- **Fixed tools per role.** A tool missing from the list doesn't exist for that agent. For the built roles this is enforced and checked: `apps/agent/tests/test_roles.py` compares each agent's tool names with this table.
+- **Only the workers have a way out.** Their search query. No role fetches a URL or runs code, and egress is OpenRouter and the Context API only.
+- **Only two roles write.** `general` writes drafts (`write_artifact`) and the curator writes memory (`update_memory`); the orchestrator, `math` and `writer` write nothing.
+- **One token, one client.** The round's Context API token lives in one `ContextClient` per round, shared in-process by every role through `Deps`; a role reaches only what its tools wrap. It never enters a prompt or a log. All roles share its limits: one job, one round, one lease, 2 h, writes refused once the round is no longer the newest.
+- **Worker input is material.** An earlier result passed to a worker is fenced as material, not instructions, and the worker prompts treat search results the same way.
 - **Strict research brief.** `{topic, questions[], level, language, length}`, with length caps. No
   free-text field where personal details could leak into search queries.
 - **Research results stay out of the orchestrator.** It sees artifact ids and statuses, not the
@@ -51,7 +62,7 @@ An answer is model output that has read homework photos and web pages, and a URL
 out: an image that loads by itself could carry a student's data to any server. So the web app:
 
 - Never loads images from an answer. Their alt text is shown instead, and a CSP (`img-src 'self'
-  data:`) backs this up. Keep this: the writer holds `get_profile` and writes the final answer.
+  data:`) backs this up. Keep this: the answer is built from worker text that has read the student's notes.
 - Shows the destination host beside every link, and opens links in a new tab without a referrer.
 - Keeps KaTeX `trust` off and limits size and macro expansion, so a formula can't take over the page.
 - Shows an answer that can't be rendered as raw text, with the review actions still there.

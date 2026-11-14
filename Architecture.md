@@ -24,15 +24,16 @@ that file is the only interface between frontend and backend.
   the actor (see [Job lifecycle](Job-lifecycle#how-a-round-runs)).
 - *Context API*: the tools agents call, as `POST /v1/context/<tool>` (`get_task`, `read_artifact`,
   `write_artifact`, `get_profile`, `get_subject_memory`, `update_memory`, `list_history`,
-  `search_history`). It is not in `contracts/openapi.json`: only agents call it. One agent has all
-  the tools; there are no roles. `run_code` is not built.
+  `search_history`). It is not in `contracts/openapi.json`: only agents call it. Each role reaches
+  only the tools its agent wraps. `run_code` is not built.
 
 It also enforces the spend limits. Postgres is the source of truth; a Substrate snapshot only makes
 resuming faster.
 
 **Agent actor** (`apps/agent`). One Substrate actor (gVisor sandbox) per job. It serves `/readyz`
-and `POST /run`, whose body and reply are `AgentRun` and `AgentAnswer` in `packages/shared`. With an
-OpenRouter key (sent by the API with each round) it calls the model and its tools; without one it
+and `POST /run`, whose body and reply are `AgentRun` and `AgentAnswer` in `packages/shared`. The actor runs the orchestrator and the workers as asyncio tasks in one process.
+With an
+OpenRouter key (sent by the API with each round) it calls the models and their tools; without one it
 waits 10 seconds and returns a fixed sample answer, and a
 task with the whole word "fail" gets no answer. With a Context API to reach, it reads the task and
 profile and writes a draft through it, and shows the student's feedback in its answer. `AgentRun`
