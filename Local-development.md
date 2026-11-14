@@ -12,8 +12,8 @@ uv run --env-file .env uvicorn agent.server:app --port 8001 &   # the agent, AGE
 uv run --env-file .env uvicorn api.main:app --reload            # http://localhost:8000
 ```
 
-Or run the API and one agent in containers next to the database: `podman compose up -d --build api`
-(also on `localhost:8000`; it applies the migrations on start). Docker works the same.
+Or run the API and one agent in containers next to the database: `docker compose up -d --build api`
+(also on `localhost:8000`; it applies the migrations on start). `podman compose` works the same.
 
 `.env` has two Context API settings. `CONTEXT_TOKEN_SECRET` signs the agent's tokens (at least 32
 characters, for example `openssl rand -hex 32`); compose refuses to start the API without it.
@@ -56,21 +56,18 @@ Agents run as Substrate actors on a local kind cluster (rootless podman works).
 source deploy/local/env.sh
 ```
 
-- `env.sh` sets `KUBECONFIG=~/.kube/substrate-kind.yaml` (never `~/.kube/config`) and
-  `ATE_INGRESS_ALLOWED_SPIFFE_IDS`, the clients the atenet router accepts.
-- Machine-specific settings (container runtime, Go location) go in `deploy/local/env.local.sh`,
-  which is not committed.
+- `env.sh` sets `ATE_INGRESS_ALLOWED_SPIFFE_IDS`, the clients the atenet router accepts. The scripts
+  use kubectl's current context, so point it at the kind cluster first.
 - Build the cluster with Substrate's quickstart (`hack/create-kind-cluster.sh` in the Substrate
   repo). Images go to the local registry at `localhost:5001`.
-- Only Substrate and the agents run on the cluster. The API and Postgres run in podman next to it,
+- Only Substrate and the agents run on the cluster. The API and Postgres run in containers next to it,
   as production has them on Cloud Run and Cloud SQL.
 - `deploy/local/deploy.sh` builds the agent image, applies the worker pool with
   `kubectl apply -k deploy/local`, creates the atespace, access policy and actor template in ate-api
   with `uv run python -m api.substrate_sync`, and starts the API with `compose.yaml` plus
   `deploy/local/compose.yaml`. Run it again after a change: each agent image or size gets a new
-  template, because templates are immutable, and the unchanged parts stay as they are. Set
-  `CONTAINER_TOOL=podman` in `env.local.sh` with rootless podman. `kubectl ate` must be on `PATH`
-  (`~/go/bin`) for `e2e.sh`.
+  template, because templates are immutable, and the unchanged parts stay as they are. It uses docker;
+  set `CONTAINER_TOOL=podman` for podman. `kubectl ate` must be on `PATH` for `e2e.sh`.
 - Agent sizing: the worker pool (`deploy/substrate/agent-pool.yaml`, a kustomize base) and the
   template (`deploy/substrate/agents.yaml`, which also holds the atespace and access policy) are
   plain files, with no templating. The sandbox must fit inside its worker, and a unit test fails if
@@ -90,7 +87,7 @@ source deploy/local/env.sh
   `127.0.0.1` only. `deploy.sh` starts it. The API uses the host network to reach them, and binds to
   `127.0.0.1` itself, so nothing reaches the LAN.
 - Actors reach the Context API and nothing else. The API listens on `127.0.0.1` of the host, and
-  rootless podman gives the kind network no route there, so the path is: actor, atunnel, atenet-egress,
+  the kind network has no route there, so the path is: actor, atunnel, atenet-egress,
   the Service `context-api` (no selector; `deploy.sh` writes its EndpointSlice with the address of the
   `context-relay` container on the `kind` network), `context-relay` (nginx: only POST to `/v1/context/`,
   everything else is refused), a unix socket in a volume, `context-uds` (nginx on the host network), the
@@ -126,6 +123,6 @@ runs Cloud SQL and Cloud Run as containers. It starts floci-gcp, builds the API 
 `deploy/terraform/local`, deploys with the script CI uses and checks that the API answers from its database.
 `local-e2e.sh down` removes everything. CI runs it as `gcp-e2e`.
 
-- Rootless podman needs `systemctl --user enable --now podman.socket`; `ENGINE=docker` uses Docker.
+- It uses docker; `ENGINE=podman` uses podman, which needs `systemctl --user enable --now podman.socket`.
 - The module's `emulator = true` mode swaps what floci does not support: the Cloud SQL socket volume and
   Secret Manager references become a plain `host:port` database connection and plain environment values.
