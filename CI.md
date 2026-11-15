@@ -36,16 +36,17 @@ image too, so the `api` package must be public as well, see [Deploy](#deploy).
 `.github/workflows/deploy.yml` runs after `ci` succeeds on a push to `main`, and only when the repository
 variable `GCP_PROJECT_ID` is set. It skips if `main` has moved on, so a late older run cannot roll back a newer
 deploy. It authenticates with Workload Identity Federation, restricted to this repository and owner IDs, the `main`
-branch and the deploy workflow, so nothing deploys before a merge. It has three jobs:
+branch and the deploy workflow, so nothing deploys before a merge. Its jobs:
 
 1. `infra` applies `deploy/terraform/prod` (state in a GCS bucket, prefix `prod`) as the `github-terraform`
-   service account: Cloud Run, Cloud SQL, the secrets, an Artifact Registry remote repository that proxies
+   service account, which trusts only this job's `production` environment token: Cloud Run, Cloud SQL, the secrets, an Artifact Registry remote repository that proxies
    `ghcr.io` anonymously (Cloud Run cannot pull from GHCR) and the `github-deployer` service account.
 2. `api`, as the deployer, builds nothing: it resolves the linux/amd64 digest of the API image the `images` job
    pushed for that commit and updates the Cloud Run image to it through the v2 REST API
    (`deploy/gcp/deploy-api.sh`). Terraform ignores the image, so applying never rolls a deploy back.
-3. `web` builds the web app and deploys it to Firebase Hosting (`apps/web/firebase.json`, `/api/**` rewritten to
-   the Cloud Run service).
+3. `web-build` builds the web app without an OIDC token, so dependency install scripts cannot reach GCP, and
+   `web` deploys the built files to Firebase Hosting as the deployer (`apps/web/firebase.json`, `/api/**`
+   rewritten to the Cloud Run service; `/assets/**` cached for a year, everything else revalidated).
 
 What the workflow needs before it can run, and what Google cannot delete again, is `deploy/terraform/bootstrap`,
 applied by hand once by a project owner: the Firebase project and its default Hosting site, the Workload Identity
