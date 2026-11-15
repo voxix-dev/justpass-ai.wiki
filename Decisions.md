@@ -26,6 +26,17 @@
 | Search API | Tavily or Exa, whichever free tier is better | open |
 | Later | Email and push, PDF input, integrations, test prep, subscription, parent accounts, full GDPR/COPPA | later |
 
+## Settled
+
+- The API reaches ate-api with a Kubernetes service account token, not a Google JWT provider: ate-api
+  needs no config patch, and the access policy principal for `homework/api` already exists.
+- The router has no JWT support and always requires mTLS, so the API gets a client certificate from our
+  own CA (Terraform `tls`), which the router trusts.
+- ate-api and the router are exposed through internal load balancers, reached from Cloud Run by direct
+  VPC egress. Cloud Run runs min 1 instance with CPU always allocated, so the dispatcher keeps running.
+- Substrate is installed by its `ate-setup` CLI from a v1.0.0 checkout in the deploy workflow, not by
+  Terraform's Kubernetes provider: upstream ships no Helm chart or manifests.
+
 ## Open questions
 
 - How the agents are deployed. Substrate has only one Kubernetes resource here, the worker pool, which
@@ -35,12 +46,6 @@
   `ate-setup` does. Templates are immutable: each one is named after its content. A test keeps the
   template's limits inside the worker's. In production the sync should run in CI as an ate-api owner
   (`--authz-bootstrap-owners`); that is not built.
-- How the API on Cloud Run reaches Substrate. Nothing has to run on the cluster for it, but none of
-  this is built: add a Google JWT provider to ate-api and grant the service account's numeric `sub`;
-  give the router a client certificate from a custom CA, because the router has no JWT support and
-  always requires mTLS; expose both through internal L4 load balancers. The token and certificate
-  must rotate. Cloud Run would also stop a background task once the response is sent, unless CPU is
-  always allocated.
 - `POST /run` has no overall time limit, because a real agent takes as long as it takes. The agent
   writes a newline every 5 s while it works, and the API gives up after 60 s without a byte
   (`IDLE_TIMEOUT`), which also covers waking a suspended actor. The connection stays open for the

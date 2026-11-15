@@ -13,7 +13,7 @@ run the rest with the commands in [AGENTS.md](https://github.com/voxix-dev/justp
 | Coverage of changed lines | diff-cover, 70% | Untested additions |
 | API contract | `api.export_openapi` must leave `contracts/` unchanged | Forgotten contract updates |
 | Protobuf | grpcio-tools regen must leave `ate_pb2.py(i)` unchanged; buf lint and format | Stale stubs, messy `ate.proto` |
-| Substrate API subset | `test_ate_proto.py` against upstream `ateapi.proto` at a pinned commit | Wrong field number, type or oneof |
+| Substrate API subset | `test_ate_proto.py` against upstream `ateapi.proto` at tag v1.0.0 | Wrong field number, type or oneof |
 | Web | oxlint, tsc, vite build, generated client matches contract | Frontend breakage, client drift |
 | End to end | Playwright (Chromium) against the compose `api` and `agent` services and Postgres | Web and API out of step |
 | Secrets | gitleaks | Keys in code or history |
@@ -41,12 +41,17 @@ branch and the deploy workflow, so nothing deploys before a merge. Its jobs:
 1. `infra` applies `deploy/terraform/prod` (state in a GCS bucket, prefix `prod`) as the `github-terraform`
    service account, which trusts only this job's `production` environment token: Cloud Run, Cloud SQL, the secrets, an Artifact Registry remote repository that proxies
    `ghcr.io` anonymously (Cloud Run cannot pull from GHCR) and the `github-deployer` service account.
-2. `api`, as the deployer, builds nothing: it resolves the linux/amd64 digest of the API image the `images` job
+2. `cluster` runs between `infra` and `api`. It bootstraps the `substrate` database through the Cloud SQL Auth
+   Proxy, runs `deploy/gke/sync.sh` (Substrate v1.0.0 and the agents, pinned by digest) and uploads the
+   ate-api token and router CA to Secret Manager.
+3. `api`, as the deployer, builds nothing: it resolves the linux/amd64 digest of the API image the `images` job
    pushed for that commit and updates the Cloud Run image to it through the v2 REST API
    (`deploy/gcp/deploy-api.sh`). Terraform ignores the image, so applying never rolls a deploy back.
-3. `web-build` builds the web app without an OIDC token, so dependency install scripts cannot reach GCP, and
+4. `web-build` builds the web app without an OIDC token, so dependency install scripts cannot reach GCP, and
    `web` deploys the built files to Firebase Hosting as the deployer (`apps/web/firebase.json`, `/api/**`
    rewritten to the Cloud Run service; `/assets/**` cached for a year, everything else revalidated).
+
+A daily schedule and `workflow_dispatch` run only the cluster refresh (a new 48 h token and certificate).
 
 What the workflow needs before it can run, and what Google cannot delete again, is `deploy/terraform/bootstrap`,
 applied by hand once by a project owner: the Firebase project and its default Hosting site, the Workload Identity

@@ -48,8 +48,8 @@ directly, so `run_code` goes agent → Context API → sandbox actor.
 | From → to | Transport | Auth |
 |-----------|-----------|------|
 | Web → API | HTTPS, same origin under `/api/**` (no CORS) | Firebase ID token in `Authorization: Bearer`, no cookies |
-| API → ate-api (create, suspend, delete actors) | gRPC, TLS | Bearer token; an access policy makes its identity editor of the `justpass-agents` atespace. Locally a service account token, on Cloud Run a Google identity token |
-| API → agent actor | Substrate atenet router | mTLS, the API's SPIFFE ID must be on the router allowlist |
+| API → ate-api (create, suspend, delete actors) | gRPC, TLS | Bearer token; an access policy makes its identity editor of the `justpass-agents` atespace. A Kubernetes service account token for `homework/api`: locally 24 h, on Cloud Run 48 h, refreshed daily by the deploy job |
+| API → agent actor | Substrate atenet router | mTLS, the API's SPIFFE ID must be on the router allowlist. On Cloud Run the client certificate comes from our own CA (Terraform `tls`), SPIFFE ID `ns/homework/sa/api`, which the router trusts through `--ingress-client-ca-file` |
 | Agent → Context API | HTTPS | HMAC-signed token for one round of one job (2 h) |
 | Agent → OpenRouter / search | Substrate egress policy (openrouter.ai:443, TLS passthrough) | The API sends the key with each round; the actor holds it for that round |
 | API → sandbox actor | Substrate atenet router | mTLS, same as above |
@@ -65,7 +65,11 @@ prefix, because Firebase Hosting forwards it.
   stripped. Every PR can get a preview URL.
 - **API**: Cloud Run (serverless). Not on the Substrate cluster: Substrate changes the control plane,
   and a cluster for the API alone is overkill.
-- **Agents**: Substrate on GKE, one zonal cluster, node pool scaled to zero when idle. Substrate is
+- **Agents**: Substrate v1.0.0 on one zonal Standard GKE 1.37 cluster, managed by Terraform
+  (`deploy/terraform/modules/cluster`). One `c3-standard-4` node pool, always 1 node, autoscaling to
+  3: Substrate's control plane and atelet need a node, so it never scales to zero. Substrate's
+  Postgres is the `substrate` database on the API's Cloud SQL instance (IAM auth through a proxy
+  sidecar), and actor snapshots go to Cloud Storage buckets. Substrate is
   the only thing on the cluster: the API and Postgres never run there, locally included. Without
   Substrate (compose, CI, a laptop), `AGENT_URL` sends every job to one plain agent server instead,
   which has nothing to suspend or delete.
@@ -75,11 +79,13 @@ prefix, because Firebase Hosting forwards it.
 - **Local**: everything runs on a laptop (Postgres in compose, Firebase Auth Emulator, Substrate on
   kind). See [Local development](Local-development).
 
-> **Note: cloud provider.** Access to the GCP account is currently blocked by Google's account
-> review. The target cloud may change to AWS or Azure soon. Terraform for the API (Cloud Run) and
-> Postgres (Cloud SQL) exists in `deploy/terraform` (module, `prod` and `local` roots), but the GCP
-> project is not live yet, so the deploy job is gated on repository variables. GKE and Substrate
-> infrastructure is still to come; development runs locally.
+### API to Substrate
+
+Cloud Run reaches ate-api and the router through internal load balancers in the cluster VPC, using
+Cloud Run direct VPC egress. A private Cloud DNS zone `ate-system.svc.` maps the Substrate service
+names to the load balancers, so the servers' certificate names match. ate-api gets a 48 h Kubernetes
+token for `homework/api`, which the deploy job refreshes daily. The router gets a client certificate
+from our own CA with SPIFFE ID `ns/homework/sa/api`.
 
 ### API on Cloud Run
 

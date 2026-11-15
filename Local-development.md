@@ -58,8 +58,8 @@ source deploy/local/env.sh
 
 - `env.sh` sets `ATE_INGRESS_ALLOWED_SPIFFE_IDS`, the clients the atenet router accepts. The scripts
   use kubectl's current context, so point it at the kind cluster first.
-- Build the cluster with Substrate's quickstart (`hack/create-kind-cluster.sh` in the Substrate
-  repo). Images go to the local registry at `localhost:5001`.
+- Check out Substrate v1.0.0 and, from its root: `hack/create-kind-cluster.sh`, then `ATE_INSTALL_KIND=true go run ./cmd/ate-setup deploy ate-system --credential-provider='{"name":"k8s.io"}' --image-repo ghcr.io/agent-substrate/substrate --image-tag v1.0.0 --sandbox-classes=gvisor` (`env.sh` supplies the router's allowed clients). Also `go install ./cmd/kubectl-ate` for `kubectl ate`. The prebuilt images and `--sandbox-classes=gvisor` skip the ko and micro-VM builds. The worker pool pulls its worker image from ghcr.io; `deploy.sh` still builds the agent image into `localhost:5001`.
+- Rootless podman: `create-kind-cluster.sh` stops at `chmod /dev/kvm` (not permitted). Finish its last steps by hand: write the registry `hosts.toml` on the node, connect `kind-registry` to the `kind` network, and create the `local-registry-hosting` ConfigMap.
 - Only Substrate and the agents run on the cluster. The API and Postgres run in containers next to it,
   as production has them on Cloud Run and Cloud SQL.
 - `deploy/local/deploy.sh` builds the agent image, applies the worker pool with
