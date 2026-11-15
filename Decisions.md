@@ -36,6 +36,9 @@
   VPC egress. Cloud Run runs min 1 instance with CPU always allocated, so the dispatcher keeps running.
 - Substrate is installed by its `ate-setup` CLI from a v1.0.0 checkout in the deploy workflow, not by
   Terraform's Kubernetes provider: upstream ships no Helm chart or manifests.
+- The daily credential refresh is a `refresh` workflow that only triggers the deploy workflow, not a schedule in
+  it or a workflow of its own: Workload Identity trusts only `deploy.yml` on main, and a workflow triggered only by
+  `workflow_run` on main keeps the checkout of the deployed commit out of reach of other events.
 
 ## Open questions
 
