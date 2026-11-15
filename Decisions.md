@@ -28,18 +28,18 @@
 
 ## Settled
 
-- The API reaches ate-api with a Kubernetes service account token, not a Google JWT provider: ate-api
-  needs no config patch, and the access policy principal for `homework/api` already exists.
+- On Cloud Run the API reaches ate-api with Google ID tokens (audience `api.ate-system.svc`) that it fetches from
+  the metadata server, through an extra `google` JWT provider in ate-api's `ate-api-authentication` config, which
+  ate-setup keeps. Its access policy member is `user:<numeric id of the API's service account>`. A Kubernetes
+  service account token can't be made permanent: ate-api rejects a token without `exp`, so it would need a
+  scheduled refresh. Locally (kind, floci) the API still reads a Kubernetes token for `homework/api` from a file.
 - The router has no JWT support and always requires mTLS, so the API gets a client certificate from our
   own CA (Terraform `tls`), which the router trusts.
 - ate-api and the router are exposed through internal load balancers, reached from Cloud Run by direct
   VPC egress. Cloud Run runs min 1 instance with CPU always allocated, so the dispatcher keeps running.
 - Substrate is installed by its `ate-setup` CLI from a v1.0.0 checkout in the deploy workflow, not by
   Terraform's Kubernetes provider: upstream ships no Helm chart or manifests.
-- The daily credential refresh is a `refresh` workflow that only triggers the deploy workflow, not a schedule in
-  it or a workflow of its own: Workload Identity trusts only `deploy.yml` on main, and a workflow triggered only by
-  `workflow_run` on main keeps the checkout of the deployed commit out of reach of other events.
-- The API reads the actor template's name from a file (`ATE_TEMPLATE_FILE`), like its token: Cloud Run reads a
+- The API reads the actor template's name from a file (`ATE_TEMPLATE_FILE`): Cloud Run reads a
   secret mounted as a file at its latest version on every read, but fixes a secret environment variable when an
   instance starts, so a new template would not reach running instances.
 - Worker pods carry `cluster-autoscaler.kubernetes.io/safe-to-evict: "false"`: draining a node would crash the

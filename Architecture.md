@@ -48,7 +48,7 @@ directly, so `run_code` goes agent → Context API → sandbox actor.
 | From → to | Transport | Auth |
 |-----------|-----------|------|
 | Web → API | HTTPS, same origin under `/api/**` (no CORS) | Firebase ID token in `Authorization: Bearer`, no cookies |
-| API → ate-api (create, suspend, delete actors) | gRPC, TLS | Bearer token; an access policy makes its identity editor of the `justpass-agents` atespace. A Kubernetes service account token for `homework/api`: locally 24 h, on Cloud Run 48 h, refreshed daily by the deploy job |
+| API → ate-api (create, suspend, delete actors) | gRPC, TLS | Bearer token; an access policy makes its identity editor of the `justpass-agents` atespace. On Cloud Run a Google ID token for the API's service account, fetched from the metadata server (1 h, renewed by the API); locally a 24 h Kubernetes service account token for `homework/api` |
 | API → agent actor | Substrate atenet router | mTLS, the API's SPIFFE ID must be on the router allowlist. On Cloud Run the client certificate comes from our own CA (Terraform `tls`), SPIFFE ID `ns/homework/sa/api`, which the router trusts through `--ingress-client-ca-file` |
 | Agent → Context API | HTTPS | HMAC-signed token for one round of one job (2 h) |
 | Agent → OpenRouter / search | Substrate egress policy (openrouter.ai:443, TLS passthrough) | The API sends the key with each round; the actor holds it for that round |
@@ -83,8 +83,8 @@ prefix, because Firebase Hosting forwards it.
 
 Cloud Run reaches ate-api and the router through internal load balancers in the cluster VPC, using
 Cloud Run direct VPC egress. A private Cloud DNS zone `ate-system.svc.` maps the Substrate service
-names to the load balancers, so the servers' certificate names match. ate-api gets a 48 h Kubernetes
-token for `homework/api`, which the deploy job refreshes daily. The router gets a client certificate
+names to the load balancers, so the servers' certificate names match. ate-api accepts the API's Google ID
+tokens through an extra JWT provider, so there is no stored token to renew. The router gets a client certificate
 from our own CA with SPIFFE ID `ns/homework/sa/api`.
 
 ### API on Cloud Run

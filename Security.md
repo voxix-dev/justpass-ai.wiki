@@ -77,7 +77,7 @@ Feedback is shown as plain text, never pasted into the answer's Markdown.
   stays in the harness, and never appears in a prompt. Every query is filtered by the token's job
   and user, and writes are refused with 409 unless the job is `processing` and the token's round is
   the newest.
-- The API reaches Substrate with a short-lived token and client certificate, and its access policy
+- The API reaches Substrate with a short-lived token (on Cloud Run a Google ID token it fetches itself) and a client certificate, and its access policy
   covers the `justpass-agents` atespace only. Locally `deploy/local/identity.sh` writes both to a
   git-ignored folder; they last 24 hours.
 - The OpenRouter key is not added at the egress gateway (Substrate egress rules cannot do that). The API sends it with each round, and the actor keeps it in memory only. Egress allows openrouter.ai:443 as TLS passthrough when a key is set.

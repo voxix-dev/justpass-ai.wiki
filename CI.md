@@ -43,17 +43,14 @@ branch and the deploy workflow, so nothing deploys before a merge. Its jobs:
    `ghcr.io` anonymously (Cloud Run cannot pull from GHCR) and the `github-deployer` service account.
 2. `cluster` runs between `infra` and `api`. It bootstraps the `substrate` database through the Cloud SQL Auth
    Proxy, runs `deploy/gke/sync.sh` (Substrate v1.0.0 and the agents, pinned by digest) and uploads the
-   ate-api token, the ate-api CA and the agent template to Secret Manager.
+   ate-api CA and the agent template to Secret Manager. The API needs no stored token: it fetches Google ID
+   tokens itself, so nothing has to be renewed between deploys.
 3. `api`, as the deployer, builds nothing: it resolves the linux/amd64 digest of the API image the `images` job
    pushed for that commit and updates the Cloud Run image to it through the v2 REST API
    (`deploy/gcp/deploy-api.sh`). Terraform ignores the image, so applying never rolls a deploy back.
 4. `web-build` builds the web app without an OIDC token, so dependency install scripts cannot reach GCP, and
    `web` deploys the built files to Firebase Hosting as the deployer (`apps/web/firebase.json`, `/api/**`
    rewritten to the Cloud Run service; `/assets/**` cached for a year, everything else revalidated).
-
-The `refresh` workflow (daily, or `workflow_dispatch`) triggers the deploy workflow, which then runs only `infra`
-without applying and `cluster`, which only issues a new 48 h token and CA (`deploy/gke/credentials.sh`). It applies
-nothing, so it needs no image and no manifest of a commit that was not deployed.
 
 What the workflow needs before it can run, and what Google cannot delete again, is `deploy/terraform/bootstrap`,
 applied by hand once by a project owner: the Firebase project and its default Hosting site, the Workload Identity
