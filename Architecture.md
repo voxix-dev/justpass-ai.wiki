@@ -93,6 +93,6 @@ from our own CA with SPIFFE ID `ns/homework/sa/api`.
 - Min 1 instance with CPU always allocated, because the dispatcher sweeps in the background.
 - Cloud SQL through the unix socket volume; secrets from Secret Manager. Cloud SQL accepts encrypted
   connections only.
-- Terraform ignores the image, so CI owns it (see [CI](CI#deploy)).
+- Terraform deploys the image with the environment, from the digest CI resolves (see [CI](CI#deploy)).
 - Terraform state lives in a GCS bucket made by hand. It holds the secrets, so it has versioning,
   uniform bucket-level access and read access for admins only.

@@ -40,15 +40,15 @@ branch and the deploy workflow, so nothing deploys before a merge. Its jobs:
 
 1. `infra` applies `deploy/terraform/prod` (state in a GCS bucket, prefix `prod`) as the `github-terraform`
    service account, which trusts only this job's `production` environment token: Cloud Run, Cloud SQL, the secrets, an Artifact Registry remote repository that proxies
-   `ghcr.io` anonymously (Cloud Run cannot pull from GHCR) and the `github-deployer` service account.
-2. `cluster` runs between `infra` and `api`. It bootstraps the `substrate` database through the Cloud SQL Auth
+   `ghcr.io` anonymously (Cloud Run cannot pull from GHCR) and the `github-deployer` service account. The apply is
+   also the API deploy: the job resolves the linux/amd64 digest of the API image the `images` job pushed for that
+   commit and passes it as `api_image_digest`, so the new image and the environment it expects go out in one
+   revision. Terraform waits for that revision to be ready and fails the job otherwise.
+2. `cluster` runs after `infra`. It bootstraps the `substrate` database through the Cloud SQL Auth
    Proxy, runs `deploy/gke/sync.sh` (Substrate v1.0.0 and the agents, pinned by digest) and uploads the
    ate-api CA and the agent template to Secret Manager. The API needs no stored token: it fetches Google ID
    tokens itself, so nothing has to be renewed between deploys.
-3. `api`, as the deployer, builds nothing: it resolves the linux/amd64 digest of the API image the `images` job
-   pushed for that commit and updates the Cloud Run image to it through the v2 REST API
-   (`deploy/gcp/deploy-api.sh`). Terraform ignores the image, so applying never rolls a deploy back.
-4. `web-build` builds the web app without an OIDC token, so dependency install scripts cannot reach GCP, and
+3. `web-build` builds the web app without an OIDC token, so dependency install scripts cannot reach GCP, and
    `web` deploys the built files to Firebase Hosting as the deployer (`apps/web/firebase.json`, `/api/**`
    rewritten to the Cloud Run service; `/assets/**` cached for a year, everything else revalidated).
 

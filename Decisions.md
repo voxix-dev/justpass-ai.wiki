@@ -45,6 +45,13 @@
 - Worker pods carry `cluster-autoscaler.kubernetes.io/safe-to-evict: "false"`: draining a node would crash the
   actor on it. A node with a worker is released only when its workers move, so the pool may stay above one node
   for a while after a scale-up.
+- The cluster is on the REGULAR release channel with a maintenance exclusion that blocks minor and node upgrades
+  until the version's end of support. Upstream wants worker nodes never auto-upgraded (an upgrade drains a worker),
+  and GKE no longer lets new clusters go without a channel; the exclusion is its documented replacement. Node
+  upgrades are done by hand.
+- Terraform deploys the API image together with its environment, in one Cloud Run revision. With CI deploying
+  the image after the apply, a commit that changes the environment started the new environment on the old image,
+  which crashed; deploying the image first fails the same way the other way round.
 
 ## Open questions
 
