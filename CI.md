@@ -51,7 +51,8 @@ branch and the deploy workflow, so nothing deploys before a merge. Its jobs:
    `web` deploys the built files to Firebase Hosting as the deployer (`apps/web/firebase.json`, `/api/**`
    rewritten to the Cloud Run service; `/assets/**` cached for a year, everything else revalidated).
 
-A daily schedule and `workflow_dispatch` run only the cluster refresh (a new 48 h token).
+The `refresh` workflow (daily, or `workflow_dispatch`) triggers the deploy workflow, which then runs only `infra`
+without applying and `cluster` (a new 48 h token).
 
 What the workflow needs before it can run, and what Google cannot delete again, is `deploy/terraform/bootstrap`,
 applied by hand once by a project owner: the Firebase project and its default Hosting site, the Workload Identity
