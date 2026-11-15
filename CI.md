@@ -43,7 +43,7 @@ branch and the deploy workflow, so nothing deploys before a merge. Its jobs:
    `ghcr.io` anonymously (Cloud Run cannot pull from GHCR) and the `github-deployer` service account.
 2. `cluster` runs between `infra` and `api`. It bootstraps the `substrate` database through the Cloud SQL Auth
    Proxy, runs `deploy/gke/sync.sh` (Substrate v1.0.0 and the agents, pinned by digest) and uploads the
-   ate-api token and router CA to Secret Manager.
+   ate-api token, the ate-api CA and the agent template to Secret Manager.
 3. `api`, as the deployer, builds nothing: it resolves the linux/amd64 digest of the API image the `images` job
    pushed for that commit and updates the Cloud Run image to it through the v2 REST API
    (`deploy/gcp/deploy-api.sh`). Terraform ignores the image, so applying never rolls a deploy back.
@@ -51,12 +51,12 @@ branch and the deploy workflow, so nothing deploys before a merge. Its jobs:
    `web` deploys the built files to Firebase Hosting as the deployer (`apps/web/firebase.json`, `/api/**`
    rewritten to the Cloud Run service; `/assets/**` cached for a year, everything else revalidated).
 
-A daily schedule and `workflow_dispatch` run only the cluster refresh (a new 48 h token and certificate).
+A daily schedule and `workflow_dispatch` run only the cluster refresh (a new 48 h token).
 
 What the workflow needs before it can run, and what Google cannot delete again, is `deploy/terraform/bootstrap`,
 applied by hand once by a project owner: the Firebase project and its default Hosting site, the Workload Identity
 pool and provider, and the `github-terraform` service account. Its outputs and the state bucket are the repository
-variables. Firebase Auth comes later, with the cluster.
+variables. Firebase Auth comes later.
 
 Two more CI jobs cover the infrastructure: `terraform` (fmt, validate, `terraform test` of the module) and
 `gcp-e2e` (the module and the deploy script against floci-gcp, see

@@ -44,8 +44,8 @@
   actor template live in ate-api, which has no declarative path, so `deploy/substrate/agents.yaml`
   describes them and `python -m api.substrate_sync` makes ate-api match it, as Substrate's own
   `ate-setup` does. Templates are immutable: each one is named after its content. A test keeps the
-  template's limits inside the worker's. In production the sync should run in CI as an ate-api owner
-  (`--authz-bootstrap-owners`); that is not built.
+  template's limits inside the worker's. In production the deploy workflow's `cluster` job runs the sync with a short-lived token for
+  `ate-client`, the bootstrap owner (`--authz-bootstrap-owners`).
 - `POST /run` has no overall time limit, because a real agent takes as long as it takes. The agent
   writes a newline every 5 s while it works, and the API gives up after 60 s without a byte
   (`IDLE_TIMEOUT`), which also covers waking a suspended actor. The connection stays open for the
