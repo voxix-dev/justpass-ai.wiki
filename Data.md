@@ -16,9 +16,10 @@ Only the API touches the database and storage. Migrations use Alembic.
 | `jobs` | One homework request: input, subject, level, language, status, `review_deadline` |
 | `job_rounds` | One agent run per round; round 2+ come from feedback. `failed_at` marks a round with no answer (the row stays); `lease_id`, `lease_until` and `claims` say which API process runs it |
 | `artifacts` | What agents wrote (notes, drafts, reviews, `final`), per round, with an optional `title`. Agents pass ids, not content |
+| `files` | One uploaded photo: `storage_key` in object storage, MIME type, size, `extracted_text` (empty until OCR). A job lists the keys of its photos, in order, in `jobs.photo_keys` |
 | `memory_docs` | `profile` or one doc per subject, `content_md`, `version` (`update_memory` refuses a stale base version with 412, unlike a lost round, which is 409), full-text `tsv` |
 
-Planned: `files` (storage path, MIME type, extracted text), `llm_calls` (model, tier, tokens,
+Planned: `llm_calls` (model, tier, tokens,
 cost, latency), `feedback`, `grades` (raw plus normalized), `events` (append-only log),
 and `chunks` for vector search.
 
@@ -31,6 +32,13 @@ Conventions:
 ## Storage
 
 - `app-data`: `users/{id}/uploads`, `runs/{id}/artifacts`.
+- Photos: the web app shrinks each one to a JPEG (long edge 1600 px) and sends it as the body of
+  `POST /files` (JPEG, PNG or WebP, the bytes must match the type, at most 8 MiB, at most 5 per
+  job). The object is written first, then the `files` row, so no row points at nothing. `POST /jobs`
+  takes the ids; `GET /files/{id}` serves the student's own photos, and the Context API serves an
+  agent only the photos of its job.
+- The API writes to the bucket in `GCS_BUCKET`, or to the directory in `STORAGE_DIR` for local
+  development and tests (it takes precedence).
 - `snapshots`: Substrate snapshots, deleted by a lifecycle rule after 3 days.
 - Locally, an S3-compatible store inside kind holds snapshots.
 
