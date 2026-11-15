@@ -39,6 +39,12 @@
 - The daily credential refresh is a `refresh` workflow that only triggers the deploy workflow, not a schedule in
   it or a workflow of its own: Workload Identity trusts only `deploy.yml` on main, and a workflow triggered only by
   `workflow_run` on main keeps the checkout of the deployed commit out of reach of other events.
+- The API reads the actor template's name from a file (`ATE_TEMPLATE_FILE`), like its token: Cloud Run reads a
+  secret mounted as a file at its latest version on every read, but fixes a secret environment variable when an
+  instance starts, so a new template would not reach running instances.
+- Worker pods carry `cluster-autoscaler.kubernetes.io/safe-to-evict: "false"`: draining a node would crash the
+  actor on it. A node with a worker is released only when its workers move, so the pool may stay above one node
+  for a while after a scale-up.
 
 ## Open questions
 

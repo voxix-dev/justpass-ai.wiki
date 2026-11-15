@@ -52,7 +52,8 @@ branch and the deploy workflow, so nothing deploys before a merge. Its jobs:
    rewritten to the Cloud Run service; `/assets/**` cached for a year, everything else revalidated).
 
 The `refresh` workflow (daily, or `workflow_dispatch`) triggers the deploy workflow, which then runs only `infra`
-without applying and `cluster` (a new 48 h token).
+without applying and `cluster`, which only issues a new 48 h token and CA (`deploy/gke/credentials.sh`). It applies
+nothing, so it needs no image and no manifest of a commit that was not deployed.
 
 What the workflow needs before it can run, and what Google cannot delete again, is `deploy/terraform/bootstrap`,
 applied by hand once by a project owner: the Firebase project and its default Hosting site, the Workload Identity
