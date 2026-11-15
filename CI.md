@@ -28,17 +28,21 @@ Once the checks pass on `main`, the `images` job publishes `ghcr.io/voxix-dev/ju
 `ghcr.io/voxix-dev/justpass-ai/agent`, each tagged with the commit SHA. An ActorTemplate needs the
 agent image pinned by digest: use the digest of the SHA tag (`crane digest <image>:<sha>`). Substrate
 pulls anonymously, so the `agent` package must be public. GHCR makes a new package private, and a
-workflow can't change that: an org owner sets it once in the package settings. Production does not use the
-ghcr API image: the deploy job builds its own and pushes it to Artifact Registry, see [Deploy](#deploy).
+workflow can't change that: an org owner sets it once in the package settings. Production runs the ghcr API
+image too, so the `api` package must be public as well, see [Deploy](#deploy).
 
 ## Deploy
 
 `.github/workflows/deploy.yml` runs after `ci` succeeds on a push to `main`, and only when the repository
 variable `GCP_PROJECT_ID` is set (the GCP project is not live yet). It skips if `main` has moved on, so a late
 older run cannot roll back a newer deploy. It authenticates with Workload Identity Federation, restricted to
-this repository and owner IDs, the `main` branch and the deploy workflow. It pushes the API image to Artifact
-Registry tagged with the commit SHA, then updates the Cloud Run image through the v2 REST API
-(`deploy/gcp/deploy-api.sh`). Terraform ignores the image, so CI owns it.
+this repository and owner IDs, the `main` branch and the deploy workflow. It builds nothing: it resolves the
+digest of the API image the `images` job pushed for that commit and updates the Cloud Run image to it through the
+v2 REST API (`deploy/gcp/deploy-api.sh`). Cloud Run cannot pull from GHCR, so it pulls through an Artifact Registry
+remote repository that proxies `ghcr.io` anonymously. Terraform ignores the image, so CI owns it. Then the `web`
+job builds the web app and deploys it to Firebase Hosting (`apps/web/firebase.json`, `/api/**` rewritten to the
+Cloud Run service). Terraform (`deploy/terraform/prod`) also sets up Firebase in the same project: Auth through
+Identity Platform, the web app and the Hosting site.
 
 Two more CI jobs cover the infrastructure: `terraform` (fmt, validate, `terraform test` of the module) and
 `gcp-e2e` (the module and the deploy script against floci-gcp, see
