@@ -14,5 +14,5 @@ decision, update the page that records it.
 | [CI](CI) | Checks that run on every PR, evals |
 | [Decisions](Decisions) | Decision log and open questions |
 
-Scope today is homework: text or photo in, Markdown with KaTeX out. Test prep comes later; the data
+Scope today is homework: text, photos or files in, Markdown with KaTeX out. Test prep comes later; the data
 model already stores what it will need.

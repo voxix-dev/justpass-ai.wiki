@@ -4,7 +4,7 @@
 |------|----------|--------|
 | Scope | Homework first. Test prep later; each homework stores a test-ready summary (`test_summary` artifact) | decided |
 | Users | Worldwide, high school and college | decided |
-| Input / output | Text and photo in. Markdown with KaTeX out, one answer per task | decided |
+| Input / output | Text and files (photos, PDF, Word, ...) in. Markdown with KaTeX out, one answer per task | decided |
 | Flow | Async, one shot. Accept or send feedback; 48 h review window | decided |
 | Runtime | Substrate actors (gVisor), hibernate as soon as the result is saved. Fallback: k8s Jobs + gVisor | decided |
 | Code execution | Separate sandbox actor with no network or tokens, reached through an API relay | decided |
@@ -85,8 +85,7 @@
   agent does not exist. The API and Postgres never run on the cluster.
 - The Jobs API answers in the web app's shape: `queued`/`running`/`done`/`failed` plus `accepted`,
   mapped from the job's status (`done` covers `awaiting_review`, `accepted` and `expired`). Feedback
-  adds a round to the same job. Still missing: photo
-  upload, and asking for `subject`/`level`/`language` (fixed defaults for now).
+  adds a round to the same job. Still missing: asking for `subject`/`level`/`language` (fixed defaults for now).
 
 - Currency in answers: `$5 and $10` is parsed as math, because answers use `$...$`. The writer has to
   escape it as `\$`, or answers move to `\(...\)`. Decide with the real writer prompt.
