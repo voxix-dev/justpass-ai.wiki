@@ -12,6 +12,7 @@ decision, update the page that records it.
 | [Data](Data) | Postgres tables, object storage, agent memory, vector search later |
 | [Local development](Local-development) | Postgres, Firebase Auth Emulator, Substrate on kind |
 | [CI](CI) | Checks that run on every PR, evals |
+| [Runbook](Runbook) | Finding what is broken in production, rollback, disaster recovery |
 | [Decisions](Decisions) | Decision log and open questions |
 
 Scope today is homework: text, photos or files in, Markdown with KaTeX out. Test prep comes later; the data
