@@ -12,7 +12,7 @@ Only the API touches the database and storage. Migrations use Alembic.
 
 | Table | Holds |
 |-------|-------|
-| `users` | Internal id, `auth_provider` + `auth_subject` (Firebase UID), locale, grading scale, school level, `consent_at` |
+| `users` | `id` (the Firebase UID, upserted when a user creates a job), `is_anonymous` (follows the token), `created_at` |
 | `jobs` | One homework request: input, subject, level, language, status, `review_deadline` |
 | `job_rounds` | One agent run per round; round 2+ come from feedback. `failed_at` marks a round with no answer (the row stays); `lease_id`, `lease_until` and `claims` say which API process runs it |
 | `artifacts` | What agents wrote (notes, drafts, reviews, `final`), per round, with an optional `title`. Agents pass ids, not content |

@@ -39,14 +39,10 @@ take about two minutes. They are timing sensitive: don't build images at the sam
 
 ## Auth
 
-Use the Firebase Auth Emulator for local accounts:
-
-```
-firebase emulators:start --only auth --project demo-justpass
-```
-
-In `.env`: `FIREBASE_PROJECT_ID=demo-justpass`, `FIREBASE_AUTH_EMULATOR_HOST=localhost:9099`. The API
-refuses emulator mode with a non-`demo-*` project ID.
+The compose service `auth` runs the Firebase Auth Emulator (project `demo-justpass`, `127.0.0.1:9099`), and the
+`api` service runs in emulator mode against it. `apps/web/.env.development` points the dev server at the
+emulator, so the web app signs in anonymously or with an email link (the link shows up in the emulator's log).
+`e2e.sh` and Playwright get tokens from the emulator. The API refuses emulator mode with a non-`demo-*` project ID.
 
 ## Substrate on kind
 

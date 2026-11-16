@@ -55,7 +55,9 @@ directly, so `run_code` goes agent → Context API → sandbox actor.
 | API → sandbox actor | Substrate atenet router | mTLS, same as above |
 
 The API verifies Firebase ID tokens itself (PyJWT against Google's signing keys), see
-`apps/api/src/api/auth/firebase.py`. The API serves the same routes with and without the `/api`
+`apps/api/src/api/auth/firebase.py`. The `CurrentUser` dependency (`auth/current_user.py`) guards every Jobs API
+endpoint: 401 for a missing or invalid token, 503 when Google's keys cannot be fetched. Jobs are scoped to the
+token's uid. The API serves the same routes with and without the `/api`
 prefix, because Firebase Hosting forwards it.
 
 ## Hosting

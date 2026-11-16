@@ -12,7 +12,8 @@
 | Web | Vite + React + TypeScript SPA, generated client from OpenAPI | decided |
 | Hosting | Web on Firebase Hosting with `/api/**` rewrite; API on Cloud Run; agents on Substrate on GKE; EU region | decided, see cloud note |
 | Cloud provider | GCP | on hold: account blocked, may move to AWS or Azure ([note](Architecture#hosting)) |
-| Auth | Firebase Auth (Google, email link, anonymous). Bearer ID token, no cookies | decided |
+| Auth | Firebase Auth (email link and anonymous for now; Google later). Bearer ID token, no cookies. Every Jobs API call needs a token; jobs belong to its uid | decided |
+| Anonymous accounts | "Continue without an account" signs in anonymously. Signing in with an email link links the credential to that user, so the uid and jobs stay. If the email already has an account, the user signs in to it instead and the guest jobs do not carry over | decided |
 | Notifications | In-app polling. Email and push later | decided |
 | Models | Opus 5.5 orchestrator, GPT Sol workers, open models for easy steps, all through OpenRouter | decided |
 | Harness | Hand-written loop with a plain OpenRouter client, no agent framework | decided |
@@ -84,7 +85,7 @@
   agent does not exist. The API and Postgres never run on the cluster.
 - The Jobs API answers in the web app's shape: `queued`/`running`/`done`/`failed` plus `accepted`,
   mapped from the job's status (`done` covers `awaiting_review`, `accepted` and `expired`). Feedback
-  adds a round to the same job. Still missing: auth (every job belongs to one dev user), photo
+  adds a round to the same job. Still missing: photo
   upload, and asking for `subject`/`level`/`language` (fixed defaults for now).
 
 - Currency in answers: `$5 and $10` is parsed as math, because answers use `$...$`. The writer has to

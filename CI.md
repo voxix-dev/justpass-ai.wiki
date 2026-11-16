@@ -50,12 +50,20 @@ branch and the deploy workflow, so nothing deploys before a merge. Its jobs:
    tokens itself, so nothing has to be renewed between deploys.
 3. `web-build` builds the web app without an OIDC token, so dependency install scripts cannot reach GCP, and
    `web` deploys the built files to Firebase Hosting as the deployer (`apps/web/firebase.json`, `/api/**`
-   rewritten to the Cloud Run service; `/assets/**` cached for a year, everything else revalidated).
+   rewritten to the Cloud Run service; `/assets/**` cached for a year, everything else revalidated). It needs
+   `infra`: the web build gets the Firebase web config (`VITE_FIREBASE_*`, none of it secret) from the Terraform
+   outputs. The auth domain is the Hosting domain.
+
+`prod/auth.tf` makes the Firebase web app and the Identity Platform config: anonymous and email-link
+sign-in (the email provider is on; the app offers only the link, but password sign-up stays possible through the
+REST API), authorized domains `<project>.web.app` and `<project>.firebaseapp.com`. It imports the existing
+Identity Platform config, so a fresh project needs one manual step first: Firebase console, Authentication,
+Get started.
 
 What the workflow needs before it can run, and what Google cannot delete again, is `deploy/terraform/bootstrap`,
 applied by hand once by a project owner: the Firebase project and its default Hosting site, the Workload Identity
 pool and provider, and the `github-terraform` service account. Its outputs and the state bucket are the repository
-variables. Firebase Auth comes later.
+variables.
 
 Two more CI jobs cover the infrastructure: `terraform` (fmt, validate, `terraform test` of the module) and
 `gcp-e2e` (the module and the deploy script against floci-gcp, see
